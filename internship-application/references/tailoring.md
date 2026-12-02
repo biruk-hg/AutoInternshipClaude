@@ -208,7 +208,9 @@ Keep it short.
 Write one when job-posting.md's `Cover letter:` line says `required`, `optional`, `asked` or `unknown`, and for a posting read in the browser, except on Workday when the posting doesn't ask for one. Skip it for `none` and `not wanted`.
 
 - Plain text, under 250 words, from the greeting ("Dear Northwind hiring team,") to the sign-off ("Sincerely," with the user's name on the next line), paragraphs separated by a blank line. No header: the build adds the name, contact details, date and company.
-- Three or four short paragraphs: the role and why this company and team, in the posting's words; one or two pieces of evidence from the master (the user's own part, the master's numbers); what the user hopes to learn; availability (`availableFrom` to `availableUntil`).
+- Three or four short paragraphs: the opening (next point); one or two pieces of evidence from the master (the user's own part, the master's numbers); what the user hopes to learn; availability (`availableFrom` to `availableUntil`).
+- Open with one specific thing from the posting (the team's product, a problem it works on, a tool it uses) and the user's work that connects to it, then name the role in that paragraph. Never open with "I'm applying for", "I am writing to" or excitement about the role. For example: "Northwind's posting says the scheduling team is rebuilding its booking page in React. I built the drag-and-drop schedule view of a React and Flask course planner used by 300 students, and the Software Engineering Intern role is the same kind of work."
+- End the last paragraph with one concrete line on how the user could help the team, tied to the posting's work, not a request for an interview.
 - Do what the posting asks of the letter (the sentence quoted on the `Cover letter:` line), such as naming the role or answering its questions.
 - Facts only from the master and profile, as on the resume ("What you may not change"). A skill the posting asks for and the master doesn't show stays out.
 - In the user's `writingStyle`, following any `extraRules`.
