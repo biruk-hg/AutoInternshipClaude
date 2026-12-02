@@ -13,7 +13,8 @@ What it does:
   1. Writes a LaTeX letter: the name and contact line from profile.json, today's date and the company, then the
      text. It's built with build_resume.py, so it compiles wherever the resume does (pdflatex, XeLaTeX or Tectonic,
      whose f-ligatures build_resume breaks up so the PDF's text stays searchable).
-  2. Checks the result: one page, the word limit, no placeholders, the company named, the PDF text readable, and
+  2. Checks the result: one page, the word limit, no placeholders, the company named, an opening about the posting
+     rather than the application ("I'm applying for..." is a review item), the PDF text readable, and
      every number and tool-like term found in the master resume or profile (check_resume.py). Terms the posting
      has but the master doesn't are listed apart: fine for naming the company's work, never as the user's skill.
   3. --combine RESUME.pdf also writes NAME_Resume_and_Cover_Letter_Company.pdf beside --out, resume first, for a
@@ -203,6 +204,20 @@ def move_old(path):
         shutil.move(path, os.path.join(old, f"{base}-{dt.datetime.now().strftime('%Y%m%d-%H%M%S')}{ext}"))
 
 
+# Openings about the application rather than the posting ("I'm applying for...", "I am writing to...").
+STOCK_OPENING = re.compile(r"(i\s*['’]?m|i am)\s+(applying|writing|excited|thrilled|eager|delighted|pleased|interested)\b"
+                           r"|i would like to (apply|express)|i wish to apply|please accept|my name is", re.I)
+
+
+def first_sentence(text):
+    """The letter's first sentence after the greeting line ("Dear Northwind hiring team,")."""
+    lines = text.strip().split('\n')
+    if lines and re.match(r"\s*(dear|hello|hi|to whom)\b", lines[0], re.I) and len(lines[0]) < 120:
+        lines = lines[1:]
+    body = ' '.join(l.strip() for l in lines if l.strip())
+    return re.split(r'(?<=[.!?])\s', body, maxsplit=1)[0]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('letter')
@@ -237,6 +252,10 @@ def main():
     rw = role_words(a.role)
     if rw and sum(f' {w} ' in flat(text) for w in rw) < max(1, len(rw) // 2):
         review.append(f'The letter doesn\'t name the role ("{a.role}").')
+    first = first_sentence(text)
+    if STOCK_OPENING.match(first):
+        review.append(f'It opens with "{" ".join(first.split()[:6])}...": open with one specific thing from the posting '
+                      'and the user\'s work that connects to it, then name the role (tailoring.md "Cover letter").')
 
     # Facts: the same check as the resume's, with the company and role allowed. Terms that are only in the posting
     # are usually the company's own products or teams, which a letter may name but never claim as the user's skills.

@@ -18,6 +18,8 @@ Keyword coverage (with --posting; advice, not errors):
   - in_resume: posting keywords the resume already shows
   - in_master_not_resume: keywords the user has (in the master) but this version leaves out
   - not_in_master: keywords the user doesn't have. These are gaps: never add them.
+Keywords come from the posting's own text (not its header lines, legal lines or application questions) and count
+in either number ("dashboards" for a master that says "dashboard").
 
 Prints one JSON object. Exit codes: 0 no parse problems, 2 parse problems to fix, 1 bad input.
 """
@@ -51,14 +53,56 @@ SKILL_PHRASES = [
     'ux', 'wireframes', 'prototyping', 'financial modeling', 'excel', 'spreadsheets', 'embedded systems',
     'circuit design', 'pcb', 'firmware', 'signal processing', 'robotics', 'cad', 'simulation',
     'communication', 'teamwork', 'leadership', 'problem solving', 'presentations', 'technical writing',
+    'power bi',  # else the all-caps BI ends the run and it comes out as "Power" and "BI"
 ]
 TERM = re.compile(r'[A-Za-z][A-Za-z0-9]*(?:[.+#/\-][A-Za-z0-9+#]*)*[+#]*')
+# Places are never skills. AR stays out of the state codes: it's also augmented reality.
+US_STATES = {
+    'alabama', 'alaska', 'arizona', 'arkansas', 'california', 'colorado', 'connecticut', 'delaware', 'florida',
+    'georgia', 'hawaii', 'idaho', 'illinois', 'indiana', 'iowa', 'kansas', 'kentucky', 'louisiana', 'maine',
+    'maryland', 'massachusetts', 'michigan', 'minnesota', 'mississippi', 'missouri', 'montana', 'nebraska', 'nevada',
+    'new hampshire', 'new jersey', 'new mexico', 'new york', 'north carolina', 'north dakota', 'ohio', 'oklahoma',
+    'oregon', 'pennsylvania', 'rhode island', 'south carolina', 'south dakota', 'tennessee', 'texas', 'utah',
+    'vermont', 'virginia', 'washington', 'west virginia', 'wisconsin', 'wyoming', 'district of columbia',
+    'al', 'ak', 'az', 'ca', 'co', 'ct', 'de', 'dc', 'fl', 'ga', 'hi', 'id', 'il', 'in', 'ia', 'ks', 'ky', 'la', 'me',
+    'md', 'ma', 'mi', 'mn', 'ms', 'mo', 'mt', 'ne', 'nv', 'nh', 'nj', 'nm', 'ny', 'nc', 'nd', 'oh', 'ok', 'or', 'pa',
+    'ri', 'sc', 'sd', 'tn', 'tx', 'ut', 'vt', 'va', 'wa', 'wv', 'wi', 'wy',
+}
 NOT_TERMS = {'we', 'you', 'our', 'the', 'this', 'job', 'intern', 'internship', 'summer', 'fall', 'spring', 'winter',
              'team', 'role', 'company', 'inc', 'llc', 'us', 'usa', 'eoe', 'equal', 'opportunity', 'remote', 'hybrid',
              'apply', 'about', 'what', 'who', 'why', 'how', 'requirements', 'qualifications', 'responsibilities',
              'preferred', 'required', 'benefits', 'salary', 'pay', 'location', 'description', 'url', 'deadline',
              'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october',
-             'november', 'december', 'monday', 'friday', 'bachelor', 'master', 'phd', 'gpa', 'pm', 'am', 'pt', 'et'}
+             'november', 'december', 'monday', 'friday', 'bachelor', 'master', 'phd', 'gpa', 'pm', 'am', 'pt', 'et',
+             'tuesday', 'wednesday', 'thursday', 'saturday', 'sunday', 'e.g', 'i.e', 'etc', 'n/a', 'u.s', 'u.s.a',
+             'usd', 'hq', 'bs', 'ba', 'mba'} | {s for s in US_STATES if len(s) == 2}
+# Form, pay and place words that turned up in the keyword lists of saved postings. Dropped only as a whole
+# term: inside a name they still count ("People Analytics", "Texas Instruments").
+NOT_ALONE = {'employer', 'employment', 'program', 'other', 'work', 'overview', 'summary', 'requirement', 'are',
+             'people', 'range', 'onsite', 'on-site', 'in-person', 'cover letter', 'level', 'term', 'strong',
+             'knowledge', 'basic', 'excellent', 'all', 'any', 'plus', 'yes', 'no', 'associate', 'masters',
+             'bachelors', 'senior', 'junior', 'interns', 'engineer', 'services', 'note', 'ids', 'must', 'here',
+             'can', 'ability', 'impact', 'future', 'environment', 'schedule', 'opportunities', 'information',
+             'functions', 'total rewards', 'first name', 'last name', 'core values', 'americans',
+             'united states', 'america', 'americas', 'north america', 'north american', 'canada', 'europe', 'asia',
+             'new york city', 'nyc', 'chicago', 'san francisco', 'bay area', 'los angeles', 'seattle', 'boston',
+             'austin', 'atlanta', 'dallas', 'houston', 'denver'} | US_STATES
+# "Label: value" lines from the posting file's header (Site: Workday, Pay, Term...), never skills. The Role
+# line stays: the job title's words are keywords too.
+META_LINE = re.compile(r'^\s*[-*]?\s*(url|link|apply at|deadline|company|locations?|term|pay|salary|compensation|'
+                       r'(job )?(requisition|req)( id)?|job id|posted|date posted|site|source|cover letter|'
+                       r'required documents|eligibility screen|status|employment type|workplace type|application system)\s*:'
+                       r"|^\s*[-*]?\s*(fetched|read) \d{4}-\d\d-\d\d\b", re.I)  # "- Fetched 2026-11-20 from Workday's public job data"
+# Lines about the law, pay or work authorization rather than the work (EEO statements, visas, benefits).
+# "Sponsorship", not "sponsor": a team's mission sponsors are part of the work. Only a lowercase "visa": Visa
+# is also an employer, whose description says "Visa" on most lines.
+LEGAL_LINE = re.compile(r'equal (employment )?opportunity|without regard to|protected veteran|reasonable accommodation|'
+                        r'e-verify|sponsorship|(?-i:\bvisas?\b)|authori[sz]ed to (work|be employed)|work authori[sz]ation|'
+                        r'citizenship|pay range|salary range|base pay|benefits (include|package)|paid time off|'
+                        r'401\(?k\)?|fair chance|ordinance|privacy (act|notice|polic(y|ies)|practices)|background check|'
+                        r'at-will|hiring process', re.I)
+# "AI-powered", "Python-based": the word before the suffix is the term.
+ADJECTIVE = re.compile(r'-(powered|assisted|enabled|driven|based|focused|related|oriented|first|native)$', re.I)
 
 
 MONTH = r'(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?|spring|summer|fall|autumn|winter'
@@ -126,10 +170,81 @@ def has(text_flat, term):
     return re.search(r'(?<![a-z0-9])' + re.escape(term.lower()) + r'(?![a-z0-9])', text_flat) is not None
 
 
+def forms(term):
+    """The term, plus its last word's other number for a lowercase skill phrase ("dashboards" and "dashboard",
+    "data pipelines" and "data pipeline") or an acronym ("LLMs" and "LLM"), so a master that writes one form
+    isn't told it lacks the other. Not for capitalized words, which are names ("Interns", "Teams"), nor for
+    words in -ics, -us or -is, which aren't plurals (statistics, analysis). A two-letter acronym gets no
+    plural: lowercased, "CS" + s is CSS and "IO" + s is iOS."""
+    low = term.lower()
+    last = term.split(' ')[-1]
+    head = low[:len(low) - len(last)]
+    alts = []
+    if re.fullmatch(r'[A-Z]{3,6}', last):
+        alts = [last.lower() + 's']
+    elif re.fullmatch(r'[A-Z]{2,6}s', last):
+        alts = [last[:-1].lower()]
+    elif re.fullmatch(r'[a-z]{3,}', last) and not re.search(r'(ics|us|is)$', last):
+        if last.endswith('ss'):
+            alts = [last + 'es']  # process → processes
+        elif last.endswith('ies'):
+            alts = [last[:-3] + 'y']
+        elif last.endswith('es'):
+            alts = [last[:-1], last[:-2]]  # databases → database, processes → process
+        elif last.endswith('s'):
+            alts = [last[:-1]]
+        elif last.endswith('y') and last[-2] not in 'aeiou':
+            alts = [last[:-1] + 'ies']
+        elif re.search(r'(x|ch|sh)$', last):
+            alts = [last + 'es']
+        else:
+            alts = [last + 's']
+    return [low] + [head + a for a in alts]
+
+
+def shown(text_flat, term):
+    """True when the text has the term in either number, or every part of a slash term ("AI/ML" from AI and
+    ML). "CI/CD" needs CD too: a master that shows only CI doesn't show CD."""
+    if any(has(text_flat, f) for f in forms(term)):
+        return True
+    parts = term.split('/')
+    return ' ' not in term and len(parts) > 1 and all(p and shown(text_flat, p) for p in parts)
+
+
+def posting_lines(text):
+    """The posting's own text. Leaves out headings, the header's "Label: value" lines, links, legal lines (EEO,
+    sponsorship, pay ranges) and the "Application questions" section, which are about the form, not the work."""
+    out, skip_level = [], None
+    for line in text.splitlines():
+        h = re.match(r'\s*(#+)\s*(.*)', line)
+        if h:
+            level = len(h.group(1))
+            if skip_level is not None and level <= skip_level:
+                skip_level = None
+            if skip_level is None and re.match(r'application questions', h.group(2), re.I):
+                skip_level = level
+            continue
+        if skip_level is None and not (META_LINE.match(line) or LEGAL_LINE.search(line) or re.search(r'https?://', line)):
+            out.append(line)
+    return out
+
+
+def bare_name(name):
+    """A company name without "The" or a suffix (Inc., LLC...), lowercased."""
+    name = re.sub(r'[,.]', ' ', name.lower())
+    name = re.sub(r'^\s*the\s+|\s+(inc|llc|ltd|plc|corp|corporation|co|company)\s*$', '', name)
+    return re.sub(r'\s+', ' ', name).strip()
+
+
+def posting_company(text):
+    """The header's Company value as bare_name() gives it; '' when there's none."""
+    m = re.search(r'^\s*[-*]?\s*company\s*:\s*(.+)$', text, re.I | re.M)
+    return bare_name(m.group(1)) if m else ''
+
+
 def posting_keywords(text):
     """Skill phrases, tool names (SQL, Node.js, C#) and capitalized names (Tableau, Computer Science)."""
-    body = [l for l in text.splitlines()
-            if not l.lstrip().startswith('#') and not re.search(r'https?://|^\s*(url|link|deadline|location)\s*:', l, re.I)]
+    body = posting_lines(text)
     flat = re.sub(r'\s+', ' ', '\n'.join(body)).lower()
     phrases = [p for p in SKILL_PHRASES if has(flat, p)]
     phrases = [p for p in phrases if not any(p != q and p in q for q in phrases)]  # "testing" inside "a/b testing"
@@ -139,7 +254,7 @@ def posting_keywords(text):
         def flush():
             if run_words:
                 term = ' '.join(run_words)
-                if term.lower() not in NOT_TERMS and len(term) > 2:
+                if term.lower() not in NOT_TERMS and term.lower() not in NOT_ALONE and len(term) > 2:
                     found.setdefault(term.lower(), term)
                 run_words.clear()
         for m in TERM.finditer(line):
@@ -147,11 +262,15 @@ def posting_keywords(text):
             gap = line[prev_end:m.start()]
             before = line[:m.start()]
             prev_end = m.start() + len(tok)
+            adj = ADJECTIVE.search(tok)
+            if adj:
+                tok = tok[:adj.start()]
             low = tok.lower()
             if len(tok) < 2 or low in NOT_TERMS or re.search(r'\.(com|org|io|net)\b', low):
                 flush(); continue
             tool_like = bool(re.search(r'[0-9+#.]', tok[1:]) and re.search(r'[A-Za-z]', tok)) \
-                or bool(re.search(r'[a-z][A-Z]', tok)) or (tok.isupper() and 2 <= len(tok) <= 6)
+                or bool(re.search(r'[a-z][A-Z]', tok)) or (tok.isupper() and 2 <= len(tok) <= 6) \
+                or bool(re.fullmatch(r'[A-Z]{2,6}s', tok))  # LLMs, APIs, GPUs
             sentence_start = not before.strip() or re.search(r'[.!?:;(\[•*]\s*$|^\s*-\s*$', before)
             capitalized = tok[0].isupper() and not tool_like
             if capitalized:
@@ -159,13 +278,30 @@ def posting_keywords(text):
                     flush()  # "Computer Science, Statistics" is two terms
                 if run_words or not sentence_start:
                     run_words.append(tok)  # Computer Science, Google Cloud (an all-caps word like the BI in Power BI ends the run)
+                    if adj:
+                        flush()  # "Python-based Tools" names Python
                     continue
             flush()
-            if tool_like:
+            if tool_like and low not in NOT_ALONE:
                 found.setdefault(low, tok)
         flush()
+    company = posting_company(text)
+    if company:  # the employer's own name isn't a skill; its products ("Northwind Cloud") may be
+        found = {k: v for k, v in found.items() if bare_name(k) != company}
     # drop single tokens already covered by a phrase ("a/b" inside "a/b testing")
     return {k: v for k, v in found.items() if not any(k != q and re.search(r'(?<![a-z0-9])' + re.escape(k) + r'(?![a-z0-9])', q) for q in found)}
+
+
+def keyword_split(posting_text, resume_flat, master_flat):
+    """The posting's keywords split by where they show: this resume, only the master, or neither (gaps).
+    Both texts are lowercased with spaces collapsed; an empty master puts every missing keyword under gaps."""
+    kw = posting_keywords(posting_text)
+    missing = [v for v in kw.values() if not shown(resume_flat, v)]
+    return {
+        'in_resume': sorted(v for v in kw.values() if shown(resume_flat, v)),
+        'in_master_not_resume': sorted(v for v in missing if master_flat and shown(master_flat, v)),
+        'not_in_master': sorted(v for v in missing if not master_flat or not shown(master_flat, v)),
+    }
 
 
 def main():
@@ -225,15 +361,8 @@ def main():
 
     keywords = None
     if a.posting:
-        kw = posting_keywords(open(a.posting, encoding='utf-8', errors='replace').read())
         master_flat = re.sub(r'\s+', ' ', any_text(a.master)).lower() if a.master else ''
-        in_resume = sorted(v for k, v in kw.items() if has(flat, k))
-        missing = [v for k, v in kw.items() if not has(flat, k)]
-        keywords = {
-            'in_resume': in_resume,
-            'in_master_not_resume': sorted(v for v in missing if master_flat and has(master_flat, v)),
-            'not_in_master': sorted(v for v in missing if not master_flat or not has(master_flat, v)),
-        }
+        keywords = keyword_split(open(a.posting, encoding='utf-8', errors='replace').read(), flat, master_flat)
 
     print(json.dumps({'ok': not problems, 'problems': problems, 'notes': notes,
                       'checks': {'name_near_top': name_near_top, 'ligatures': ligs, 'run_together': run_together,
