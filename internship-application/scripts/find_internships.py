@@ -37,14 +37,14 @@ Filters (all optional; without them, sensible defaults come from profile.json in
                               underclassmen apply for the experience.
   --no-citizenship            drop "U.S. Citizenship is Required" listings
   --days 30                   only listings posted in the last N days
-  --limit 25                  at most N results, newest first
+  --limit 25                  at most N results, newest first (default: every match)
   --append                    add the results to jobs.txt (above any "# done" line), one link per line with a note
   --include-abroad            keep listings outside the U.S. (a U.S. profile drops them: the user's call, 2026-11-08)
 
 Skips LinkedIn links (LinkedIn prohibits automated tools) and listings that are closed, already in tracker.xlsx (same
 link, job ID, or company and role) or already in jobs.txt, and other links to a role already applied to or queued
 (same company, title without its term or requisition number, and city).
-Prints one JSON object. Exit codes: 0 ok, 1 bad input, 6 couldn't download any list (network). When only some lists
+Prints one JSON object with the counts and the newest SHOW results (`listings`); --append queues all of them. Exit codes: 0 ok, 1 bad input, 6 couldn't download any list (network). When only some lists
 download, the others still give results and `sources_failed` names the missing ones.
 """
 import argparse
@@ -73,13 +73,23 @@ SPEEDY = [
 # vanshb03's list: SimplifyJobs' older format ("season" without a year, no category or degree fields), still holding
 # open entries posted as far back as 2015, so only ones posted since August of the year before count. Every url is a
 # go.vansh.nyc short link whose real address only that service knows (its golinks.py): a job is looked up there only
-# when it passes every filter and no other list has it, in date order until the run's limit, and the answer is kept
-# in the temp folder. On 2026-11-20 it had 2,504 open entries; after the user's filters about 640 weren't on the other
+# when it passes every filter and no other list has it, in date order until the run's limit or VANSH_LOOKUPS, and the
+# answer is kept in the temp folder. On 2026-11-20 it had 2,504 open entries; after the user's filters about 640 weren't on the other
 # lists by title, and of 40 looked up, 24 were really new (the rest were there under another title).
 VANSH = {'name': 'vanshb03', 'repo': 'https://github.com/vanshb03/Summer2027-Internships', 'year': 2027,
          'url': 'https://raw.githubusercontent.com/vanshb03/Summer2027-Internships/dev/.github/scripts/listings.json',
          'cache': 'vanshb03-summer2027-listings.json', 'links': 'vanshb03-golinks.json'}
 GO_LINK = re.compile(r'^https?://go\.vansh\.nyc/[0-9A-Za-z]{1,8}/?$')
+# A search queues every match unless the user names a number (the user, 2026-12-02: a new chat's "fetch new jobs"
+# should bring the queue up to date; 25 newest of ~1,100 matches left older postings out). Two costs stay capped:
+# lookups go one at a time to one service, so a run makes at most VANSH_LOOKUPS new ones (answers are kept, so the
+# next run goes further down the list); and the JSON lists only the newest SHOW results, since every listing printed
+# lands in the chat (about 300 characters each) and the rest are in jobs.txt anyway.
+VANSH_LOOKUPS = 100
+# ...and stops after VANSH_SECONDS of lookups, so a slow link can't push the run past a shell's 2-minute timeout: the
+# cache and jobs.txt are written only at the end, so a killed run would save nothing.
+VANSH_SECONDS = 45
+SHOW = 15
 # SimplifyJobs leaves a listing's term "N/A" when it couldn't tell: 1,308 open on 2026-11-20, posted mostly in October
 # and November, and none of them on its own Summer 2027 page. One that speedyapply (2027 internships only) or
 # vanshb03 (for the user's season) also lists is taken; one no other list confirms only when it's under NA_DAYS old
@@ -1029,7 +1039,7 @@ def main():
     ap.add_argument('--needs-sponsorship', action='store_true', default=None)
     ap.add_argument('--no-citizenship', action='store_true')
     ap.add_argument('--days', type=int)
-    ap.add_argument('--limit', type=int, default=25)
+    ap.add_argument('--limit', type=int)  # none: every match
     ap.add_argument('--append', action='store_true')
     ap.add_argument('--include-abroad', action='store_true', help='keep listings outside the U.S. (dropped by default for a U.S. profile)')
     ap.add_argument('--tidy', action='store_true', help='only move queued links already in the tracker below "# done", and re-sort the queue')
@@ -1230,11 +1240,15 @@ def main():
     vansh_count.update(looked_up=0, lookup_failed=0, known_after_lookup=0, not_looked_up=0)
     results, known = [], all_links | tracked.keys() | queued | {k for x in speedy for k in posting_keys(x['url'], x['company_name'])}
     failed_in_a_row = 0  # a blocked or hanging service: stop after three, so the run neither stalls nor fails quietly
+    lookups_from = time.time()
     for x in unique:
         if not GO_LINK.match(str(x.get('url') or '')):
             results.append(x)
             continue
-        if len(results) >= a.limit or failed_in_a_row >= 3:
+        new_lookup = x['url'] not in go_links  # a cached answer costs no request, so the caps don't apply to it
+        if (a.limit is not None and len(results) >= a.limit) or (new_lookup and (
+                failed_in_a_row >= 3 or vansh_count['looked_up'] + vansh_count['lookup_failed'] >= VANSH_LOOKUPS
+                or time.time() - lookups_from > VANSH_SECONDS)):
             vansh_count['not_looked_up'] += 1
             continue
         before = vansh_count['lookup_failed']
@@ -1259,7 +1273,8 @@ def main():
     vansh_count['added'] = sum(1 for x in results if x.get('source') == VANSH['name'])
     # Rows not looked up are counted as matches: most are new (24 of 40 were, 2026-11-20).
     total_matches = len(results) + vansh_count['not_looked_up']
-    results = results[:a.limit]
+    if a.limit is not None:
+        results = results[:a.limit]
     listings = [{
         'company': x['company_name'], 'role': x['title'], 'locations': x.get('locations', []),
         'posted': dt.date.fromtimestamp(x['date_posted']).isoformat() if x.get('date_posted') else '',
@@ -1288,7 +1303,8 @@ def main():
         'categories': a.category, 'locations': a.location, 'keywords': a.keyword, 'exclude_keywords': a.exclude_keyword,
         'degree': degree, 'drop_no_sponsorship_postings': drop_no_sponsor,
         'drop_citizenship_required': drop_citizenship, 'below_senior': below, 'days': a.days}, 'defaults_from_profile': defaults_used,
-        'matches': total_matches, 'shown': len(listings), 'added_to_jobs_txt': added, **order, 'skipped': skipped, 'listings': listings})
+        'matches': total_matches, 'results': len(listings), 'shown': min(len(listings), SHOW), 'added_to_jobs_txt': added,
+        **order, 'skipped': skipped, 'listings': listings[:SHOW]})
 
 
 if __name__ == '__main__':
