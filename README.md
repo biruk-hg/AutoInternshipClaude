@@ -3,10 +3,6 @@
 </p>
 <h1 align="center">AutoInternshipClaude</h1>
 <p align="center">Apply to internships with Claude: a tailored resume for every posting, the form filled for you, every application tracked.</p>
-<p align="center">
-  <a href="https://chromewebstore.google.com/detail/autointernship/cdfkbdkmandhnmaejaknimdhepipbpin"><img alt="Chrome Web Store: AutoInternship" src="https://img.shields.io/badge/Chrome_Web_Store-AutoInternship-A86B32?logo=googlechrome&logoColor=white"></a>
-  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-6E431C"></a>
-</p>
 
 <p align="center">
   <img src=".github/readme/hero.png" width="880" alt="A made-up application form filled by the AutoInternship extension: profile answers outlined in green, questions left for you in amber, and a report of what's filled and what's left">
@@ -33,7 +29,7 @@ It submits only when you ask it to, and never uses LinkedIn, never types passwor
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/results-dark.png">
-  <img src=".github/readme/results.png" width="880" alt="100+ applications in one day; about $0.60 per tailored resume. Claude's cost to fill one form: Ashby $0.29, Greenhouse $0.35, iCIMS $0.42, Lever $0.58, Oracle $0.69, Workday $0.73, SmartRecruiters $0.79">
+  <img src=".github/readme/results.png" width="880" alt="400+ applications in 4 days; about $0.60 per tailored resume. Claude's cost to fill one form: Ashby $0.29, Greenhouse $0.35, iCIMS $0.42, Lever $0.58, Oracle $0.69, Workday $0.73, SmartRecruiters $0.79">
 </picture>
 
 ## What you need
