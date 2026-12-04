@@ -4,10 +4,6 @@
 <h1 align="center">AutoInternshipClaude</h1>
 <p align="center">Apply to internships with Claude: a tailored resume for every posting, the form filled for you, every application tracked.</p>
 
-<p align="center">
-  <img src=".github/readme/hero.png" width="880" alt="A made-up application form filled by the AutoInternship extension: profile answers outlined in green, questions left for you in amber, and a report of what's filled and what's left">
-</p>
-
 Two Claude skills and a Chrome extension for internship applications. They find postings, tailor a one-page resume to each one, fill the form and track every application. By default you review and click submit yourself. You can also ask Claude to fill everything (consent boxes and signature included), or to submit for you. It's cheap and fast enough for 400 applications in 4 days.
 
 | Part | What it does |
