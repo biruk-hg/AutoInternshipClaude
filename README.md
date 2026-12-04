@@ -21,13 +21,6 @@ It submits only when you ask it to, and never uses LinkedIn, never types passwor
   <img src=".github/readme/how-it-works.png" width="880" alt="Six steps: 1 Find and 2 Pick and screen run in Python; 3 Tailor runs in Claude; 4 Fill is the extension plus Claude; 5 Review and submit is you; 6 Record runs in Claude">
 </picture>
 
-## Results
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/results-dark.png">
-  <img src=".github/readme/results.png" width="880" alt="400+ applications in 4 days; about $0.60 per tailored resume. Claude's cost to fill one form: Ashby $0.29, Greenhouse $0.35, iCIMS $0.42, Lever $0.58, Oracle $0.69, Workday $0.73, SmartRecruiters $0.79">
-</picture>
-
 ## What you need
 
 - A paid Claude plan (Pro or higher). Skills, Cowork and Claude in Chrome all need one.
