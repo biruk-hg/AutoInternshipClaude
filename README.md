@@ -1,4 +1,16 @@
-# AutoInternshipClaude
+<p align="center">
+  <img src="autointernship/icons/icon128.png" width="88" alt="">
+</p>
+<h1 align="center">AutoInternshipClaude</h1>
+<p align="center">Apply to internships with Claude: a tailored resume for every posting, the form filled for you, every application tracked.</p>
+<p align="center">
+  <a href="https://chromewebstore.google.com/detail/autointernship/cdfkbdkmandhnmaejaknimdhepipbpin"><img alt="Chrome Web Store: AutoInternship" src="https://img.shields.io/badge/Chrome_Web_Store-AutoInternship-A86B32?logo=googlechrome&logoColor=white"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-6E431C"></a>
+</p>
+
+<p align="center">
+  <img src=".github/readme/hero.png" width="880" alt="A made-up application form filled by the AutoInternship extension: profile answers outlined in green, questions left for you in amber, and a report of what's filled and what's left">
+</p>
 
 Two Claude skills and a Chrome extension for internship applications. They find postings, tailor a one-page resume to each one, fill the form and track every application. By default you review and click submit yourself. You can also ask Claude to fill everything (consent boxes and signature included), or to submit for you. It's cheap and fast enough for 400 applications in 4 days.
 
@@ -9,6 +21,20 @@ Two Claude skills and a Chrome extension for internship applications. They find 
 | [`autointernship`](autointernship/) | The AutoInternship Chrome extension. Fills the predictable fields (name, contact details, school, links, yes-or-no questions, dropdowns, self-identification answers you chose) from your saved profile, instantly and without using Claude. Claude finishes the rest. |
 
 It submits only when you ask it to, and never uses LinkedIn, never types passwords, never adds anything to your resume that isn't in your master copy, and never deletes files.
+
+## How it works
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/how-it-works-dark.png">
+  <img src=".github/readme/how-it-works.png" width="880" alt="Six steps: 1 Find and 2 Pick and screen run in Python; 3 Tailor runs in Claude; 4 Fill is the extension plus Claude; 5 Review and submit is you; 6 Record runs in Claude">
+</picture>
+
+## Results
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/results-dark.png">
+  <img src=".github/readme/results.png" width="880" alt="100+ applications in one day; about $0.60 per tailored resume. Claude's cost to fill one form: Ashby $0.29, Greenhouse $0.35, iCIMS $0.42, Lever $0.58, Oracle $0.69, Workday $0.73, SmartRecruiters $0.79">
+</picture>
 
 ## What you need
 
