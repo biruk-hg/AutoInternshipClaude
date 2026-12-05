@@ -299,6 +299,11 @@
   const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
   // until: stop at this node (groupQuestion uses it to read only the text before a group's last choice).
+  // Text passed into a page component through a <slot> is read where it shows: SmartRecruiters' question
+  // boxes hold the question as "<span slot="label-content">City</span>" beside the box, and the <label>
+  // inside the box's shadow root has only the empty <slot> it shows through. Without this every question
+  // on its "Preliminary questions" step had no label, and the report said "filled 0, left 22".
+  // Also takes a shadow root (an option's or choice's own words).
   function cleanText(node, skip, until) {
     if (!node) return '';
     let out = '';
@@ -307,18 +312,29 @@
       if (stopped || out.length > 400 || (skip && skip.has(n))) return;
       if (n === until) { stopped = true; return; }
       if (n.nodeType === 3) { out += n.nodeValue + ' '; return; }
-      if (n.nodeType !== 1) return;
+      if (n.nodeType !== 1 && n.nodeType !== 11) return;
       const tag = n.tagName;
       if (tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'OPTION' || tag === 'SCRIPT' || tag === 'STYLE' || tag === 'BUTTON' || tag === 'INPUT') return;
+      if (tag === 'SLOT') {
+        const shown = n.assignedNodes({ flatten: true }); // the slot's own children when nothing is passed in
+        for (const c of shown.length ? shown : n.childNodes) walk(c);
+        return;
+      }
       for (const c of n.childNodes) walk(c);
     };
     walk(node);
     return out.replace(/\s+/g, ' ').trim();
   }
 
+  // An id is looked up in the element's own shadow root first, then in each one around it: SmartRecruiters'
+  // dropdown box sits in a component inside another, and its aria-controls names a list in the outer one.
   function byId(el, id) {
-    const root = el.getRootNode();
-    return (root && root.getElementById && root.getElementById(id)) || document.getElementById(id);
+    for (let root = el.getRootNode(); root && root.getElementById; root = root.host ? root.host.getRootNode() : null) {
+      const n = root.getElementById(id);
+      if (n) return n;
+      if (!root.host) break;
+    }
+    return document.getElementById(id);
   }
 
   function controlCount(node) {
@@ -509,6 +525,17 @@
 
   const isPlaceholderOpt = (text, val) => !String(text).trim() || val === '' || /^(select|choose|please select|--|—|none selected)/i.test(String(text).trim());
 
+  const optionScore = (o, wants) => Math.max(...wants.map((w) => Math.max(sim(w, norm(o.text)), sim(w, norm(o.val)))));
+
+  // True when another option, worded differently, matches the answer exactly as well as the one picked
+  // ("Portland" against "Portland, ME" and "Portland, OR"), where pickOption() takes the first.
+  function tiedPick(options, res, pick) {
+    if (!pick || res.pick || res.yesno || pick.nearest) return false;
+    const wants = variants(res.value, !res.rule || res.rule.degree);
+    const s = optionScore(pick, wants);
+    return s < 1 && options.some((o) => o !== pick && !isPlaceholderOpt(o.text, o.val) && norm(o.text) !== norm(pick.text) && optionScore(o, wants) === s);
+  }
+
   // options: [{ text, val, ...anything }] → best option or null
   function pickOption(options, res) {
     if (res.pick) return res.pick(options); // self-identification answers bring their own matching
@@ -520,10 +547,8 @@
     const wants = variants(res.value, !res.rule || res.rule.degree);
     let best = null; let score = 0;
     for (const o of opts) {
-      for (const w of wants) {
-        const s = Math.max(sim(w, norm(o.text)), sim(w, norm(o.val)));
-        if (s > score) { score = s; best = o; }
-      }
+      const s = optionScore(o, wants);
+      if (s > score) { score = s; best = o; }
     }
     if (score >= 0.6) return best;
     // A saved answer like "Yes (can start before June 10, 2027)" matches no option of a Yes/No list; its first
@@ -598,7 +623,15 @@
       && (SPONSOR_THIS_ROLE.test(q) || SPONSOR_NOW.test(q));
   }
 
+  // A text box for the details of an "Other" choice ("How did you hear about us? - Other (Provide Details)",
+  // "If other, please specify") goes with the list before it, so it gets no answer of its own: the saved
+  // "how did you hear" answer went into Solidigm's details box beside its list.
+  // "A name other than your legal name, please specify" is a question of its own, so "other" counts only as a
+  // choice: right before "(please) specify/provide..." or after "if (you selected)".
+  const OTHER_DETAILS = /\bother\b[\s"'“”‘’(),:–—-]{0,5}(please\s+)?(provide|specify|explain|describe|elaborate|share)\b|\bif\s+(you\s+(selected|chose|choose|picked|answered|clicked)\s+)?["'“‘(]?other\b(?!\s+than\b)/;
+
   function resolve(p, label, hints, el, kind, counters) {
+    if ((kind === 'text' || kind === 'textarea') && OTHER_DETAILS.test(label)) return null;
     // 1. Your saved answers come first, except on a sponsorship question about this internship only.
     const saved = internshipSponsorQuestion(p, label) ? null : savedAnswer(p, label);
     if (saved) {
@@ -1191,7 +1224,8 @@
   function comboBox(el) {
     // Oracle's dropdown input shows the chosen value itself; its wrapper holds only the label text
     // ("Country code"), which read as an answer already chosen.
-    if (el.classList.contains('cx-select-input')) return isVisible(el) ? el : null;
+    // SmartRecruiters' dropdown box (inside its spl-input component) is the same: it shows the choice as its value.
+    if (el.classList.contains('cx-select-input') || el.classList.contains('c-spl-input')) return isVisible(el) ? el : null;
     let fallback = null;
     for (let n = el.parentElement, i = 0; n && i < 6; i++, n = n.parentElement) {
       if (controlCount(n) > 1 || n.querySelector('label')) break;
@@ -1290,6 +1324,8 @@
   // list, found no "Yes" in it, and was left for Claude.
   // Oracle's list is a grid (role=grid, one gridcell per option) rather than a listbox; it's only taken
   // from the list the dropdown points to, so a table elsewhere on the page can't be read as options.
+  // SmartRecruiters draws each option as a component, with the role=option element in its shadow root and
+  // the words passed in through a slot, so options are looked for inside components and read with cleanText.
   function openOptions(el, before, listId) {
     let lists = [];
     const id = listId || el.getAttribute('aria-controls') || el.getAttribute('aria-owns');
@@ -1297,10 +1333,10 @@
     if (!lists.length) lists = shownLists().filter((l) => !(before && before.has(l)));
     const out = [];
     for (const l of lists) {
-      for (const o of l.querySelectorAll(l.getAttribute('role') === 'grid' ? '[role="gridcell"]' : '[role="option"]')) {
+      for (const o of deepQuery(l, l.getAttribute('role') === 'grid' ? '[role="gridcell"]' : '[role="option"]')) {
         if (o.getAttribute('aria-disabled') === 'true') continue;
         // val stays null when there's none: an empty value means "placeholder" to isPlaceholderOpt().
-        out.push({ el: o, text: o.textContent.replace(/\s+/g, ' ').trim(), val: o.getAttribute('data-value') });
+        out.push({ el: o, text: o.textContent.replace(/\s+/g, ' ').trim() || cleanText(o), val: o.getAttribute('data-value') });
       }
     }
     return out.length ? out : null;
@@ -1369,7 +1405,11 @@
     // iCIMS fetches its list after the open and shows its placeholder item meanwhile: wait for a real option.
     const ready = icims ? () => { const o = seen(); return o && o.some((x) => !isPlaceholderOpt(x.text, x.val)) ? o : null; } : seen;
     let options = await waitFor(ready, icims ? 4000 : 800);
-    let pick = options && pickOption(options, res);
+    // On SmartRecruiters (whose lists these fills are new to) a tie between two different options is left:
+    // its location box offers "Springfield, IL, US" and "Springfield, MO, US" for "Springfield".
+    const strictTies = el.classList.contains('c-spl-input');
+    const choose = (o) => { const x = o && pickOption(o, res); return x && strictTies && tiedPick(o, res, x) ? null : x; };
+    let pick = choose(options);
 
     // Long lists (countries, schools) may only show matches after you type, so search for the answer.
     // iCIMS's search box is its own, inside the list, and it searches on key up (half a second later, then
@@ -1381,7 +1421,7 @@
       if (searchBox) searchBox.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, cancelable: true }));
       d.typed = true;
       d.search = searchBox;
-      pick = await waitFor(() => { const o = seen(); if (o) options = o; return o && pickOption(o, res); }, searchBox ? 5000 : 1500);
+      pick = await waitFor(() => { const o = seen(); if (o) options = o; return choose(o); }, searchBox ? 5000 : 1500);
     }
 
     const list = listOf(options);
@@ -1573,12 +1613,25 @@
   // <ul role="radiogroup" aria-label="the question"> with <button role="radio" aria-checked> choices,
   // sponsorship and work authorization among them. Answered like any radio group; a pick counts once
   // the page marks the button checked.
+  // SmartRecruiters' Yes/No questions are the same idea one level down: <spl-radio role="radio" label="Yes">
+  // elements passed into a <fieldset role="radiogroup"> inside the group component's shadow root through a
+  // slot, so they aren't inside it, and their words are in their own shadow roots.
+  function slottedRadios(group) {
+    const out = [];
+    for (const s of group.querySelectorAll('slot')) {
+      for (const e of s.assignedElements({ flatten: true })) out.push(...(e.matches('[role="radio"]') ? [e] : e.querySelectorAll('[role="radio"]')));
+    }
+    return out;
+  }
+  const pillText = (b) => [b.textContent, b.getAttribute('aria-label'), b.getAttribute('label'), b.shadowRoot && cleanText(b.shadowRoot)]
+    .map((t) => (t || '').replace(/\s+/g, ' ').trim()).find(Boolean) || '';
+
   async function fillPillGroup(group, p, counters, stats) {
-    const pills = () => [...group.querySelectorAll('[role="radio"]')].filter((b) => b.tagName !== 'INPUT');
+    const pills = () => [...new Set([...group.querySelectorAll('[role="radio"]'), ...slottedRadios(group)])].filter((b) => b.tagName !== 'INPUT');
     const list = pills();
     if (!list.length || !isVisible(group) || group.hasAttribute(MARK)) return;
     const raw = groupQuestion(list, group);
-    const options = list.map((b, i) => ({ el: b, i, text: (b.textContent || b.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim(), val: null }));
+    const options = list.map((b, i) => ({ el: b, i, text: pillText(b), val: null }));
     const on = options.find((o) => o.el.getAttribute('aria-checked') === 'true');
     if (on) { notePrefilled(stats, raw, on.text); return; } // never overwrite
     const q = norm(raw);
