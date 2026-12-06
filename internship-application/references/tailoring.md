@@ -39,8 +39,8 @@ Versions for different roles must read differently.
 
 - One page, always, filled to the bottom when the master has enough ("Filling the page"). Use the master's margins and font size unless squeezing (below).
 - Education at the top while the user is a student.
-- Then whichever of Experience or Projects is stronger evidence for this internship. Keep the master's section names.
-- Leadership and activities, then Skills, at the end. Drop a section only if nothing in it is relevant and space is needed.
+- Every other section in the master's order, with the master's names. Never swap Experience and Projects.
+- Drop a section only if nothing in it is relevant and space is needed.
 
 ## Bullets per entry
 
