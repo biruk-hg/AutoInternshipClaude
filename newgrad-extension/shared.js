@@ -1,5 +1,5 @@
 /* Shared by the popup and the profile page: the profile's shape and a few small helpers.
-   The profile is what Download backup saves as profile.json, which the internship-application skill
+   The profile is what Download backup saves as profile.json, which the newgrad-application skill
    reads, so its field names are shared with the skill. Change them in both places. */
 const AutoInternship = (() => {
   function defaults() {
@@ -18,7 +18,7 @@ const AutoInternship = (() => {
       gender: '', pronouns: '', hispanicLatino: '', race: '', veteranStatus: '', disabilityStatus: '', lgbtq: '',
       transgender: '', sexualOrientation: '',
       savedAnswers: [],
-      // For Claude's written answers; the internship-application skill reads these from profile.json.
+      // For Claude's written answers; the newgrad-application skill reads these from profile.json.
       writingStyle: '', extraRules: '',
       // For Claude's batch runs: the kinds of role to apply to ("software, data"), companies to pass over, and
       // application sites to pass over (ones you can't sign in to), each a comma-separated list. Empty means no limit.

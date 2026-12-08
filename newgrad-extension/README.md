@@ -7,7 +7,7 @@ A Chrome extension that fills job applications from a profile you save once, the
 
 ## Install
 
-Install AutoInternship from the [Chrome Web Store](https://chromewebstore.google.com/detail/autointernship/cdfkbdkmandhnmaejaknimdhepipbpin). It also works in Edge: allow extensions from other stores when Edge asks. The profile page opens on first install. Pin AutoInternship from the puzzle-piece menu.
+Load this folder in Chrome: `chrome://extensions`, turn on **Developer mode**, **Load unpacked**, choose `newgrad-extension`. (The [Chrome Web Store version](https://chromewebstore.google.com/detail/autointernship/cdfkbdkmandhnmaejaknimdhepipbpin) is the internship original, without the new-grad sponsorship answers.) It also works in Edge: allow extensions from other stores when Edge asks. The profile page opens on first install. Pin AutoInternship from the puzzle-piece menu.
 
 **Switching from a copy you loaded unpacked?** The store copy keeps its own profile. Click **Download backup** in the old copy, then **Restore from backup** in the new one. Then remove the old copy in `chrome://extensions`, so pages don't get two Fill buttons.
 
@@ -17,7 +17,7 @@ Install AutoInternship from the [Chrome Web Store](https://chromewebstore.google
 
 Fill in the profile page once. Put your current school first under Education. Attach your resume PDF (from Overleaf: **Download PDF**).
 
-**Download backup** saves your profile as `profile.json`. Put it in your job-search folder so the `internship-application` skill can use it, or use **Restore from backup** to move your profile to another browser.
+**Download backup** saves your profile as `profile.json`. Put it in your job-search folder so the `newgrad-application` skill can use it, or use **Restore from backup** to move your profile to another browser.
 
 ## Fill an application
 
@@ -33,13 +33,13 @@ On Workday's work experience step, it also tidies each job's description that Wo
 
 ## Use with Claude
 
-The `internship-application` skill in this repo reads your answers from `profile.json` and clicks the Fill button itself on each page. Then it reads the same report from the page text and works only on what's left, which is faster and uses far fewer tokens than filling every field.
+The `newgrad-application` skill in this repo reads your answers from `profile.json` and clicks the Fill button itself on each page. Then it reads the same report from the page text and works only on what's left, which is faster and uses far fewer tokens than filling every field.
 
 ## What it fills
 
-Name, contact details, address, links, education, student questions (graduation, class standing, term, dates), work history, work authorization, sponsorship, relocation, government ties, salary, start date, your saved answers and your resume. That includes text boxes, dropdowns (including Greenhouse, Workday, Oracle, iCIMS and SmartRecruiters's custom ones), radio buttons (including Yes/No buttons drawn by the site) and "select all that apply" checkboxes, and questions and choices written as plain text beside their box (as on iCIMS's self-identification forms).
+Name, contact details, address, links, education, student questions (graduation, start date), work history, work authorization, sponsorship, relocation, government ties, salary, start date, your saved answers and your resume. That includes text boxes, dropdowns (including Greenhouse, Workday, Oracle, iCIMS and SmartRecruiters's custom ones), radio buttons (including Yes/No buttons drawn by the site) and "select all that apply" checkboxes, and questions and choices written as plain text beside their box (as on iCIMS's self-identification forms).
 
-- **Sponsorship** has two answers: "now or in the future" and "for the internship itself". A question only about this internship (or "now" without the future) gets the internship answer, even over a saved answer. If a question could mean either, it's filled only when both answers match.
+- **Sponsorship** has two answers: "now or in the future" and "to start the job" (No if you'll start on F-1 OPT). A question about the future, the role as a whole, or a plain "Will you require sponsorship?" gets the first answer. A question only about starting (or "now" without the future) gets the second, even over a saved answer.
 - **Voluntary self-identification** (gender, pronouns, Hispanic or Latino, race, veteran, disability, LGBTQ+, transgender, sexual orientation) is filled only with the choice you pick for each, including "Decline to answer". "Not set" leaves it for you.
 - **Saved answers** teach it new questions: if the question itself (not a sentence before it) contains your phrase as whole words, it uses your answer. When several phrases fit, the longest wins.
 

@@ -53,7 +53,7 @@ A posting with a wall the user can't clear in the hand-off (a broken page, an as
 Fill in the `<...>` parts and send only this.
 
 ```
-You're tailoring one internship application in a batch run by the internship-application skill.
+You're tailoring one new-grad job application in a batch run by the newgrad-application skill.
 With your file-reading tool, not cat, read <skill>/SKILL.md, the posting and the profile first, and do SKILL.md
 steps 1 and 2 for this posting only (the tracker check is already done): create the job folder (a new one when another
 posting's folder has the name: never write into it), save job-posting.md, check eligibility. If it's a skip, reply
@@ -85,7 +85,7 @@ Log a `skip` as `Skipped` with its reason (in auto mode) or show it at the check
 ## Filling prompt
 
 ```
-You're filling one internship application in a batch run by the internship-application skill.
+You're filling one new-grad job application in a batch run by the newgrad-application skill.
 Read <skill>/references/filling.md (and references/submitting.md unless the mode is Review) with your
 file-reading tool, not cat. Read each file once. You don't need SKILL.md.
 Mode: <Review | Fill all | Submit>. Never click Submit in any mode: in Submit mode, fill as in Fill all,
@@ -196,7 +196,7 @@ Submit check: <passed | failed: which> (Submit mode only)
 For step 7, when the filling subagents ran without the check.
 
 ```
-You're checking one internship application before Submit, in a batch run by the internship-application skill.
+You're checking one new-grad job application before Submit, in a batch run by the newgrad-application skill.
 Read "The check before Submit" in <skill>/references/submitting.md with your file-reading tool, not cat. You don't
 need other files from the skill. The form is in tab <id>, on its last page before Submit (iCIMS: the final form of
 its last step). Read that page with get_page_text and find (one screenshot at most), the job folder's

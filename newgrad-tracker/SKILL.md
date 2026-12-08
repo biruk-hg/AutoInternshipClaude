@@ -1,11 +1,11 @@
 ---
-name: internship-tracker
-description: "Track my internship applications: the tracker spreadsheet, what I submitted to each, status updates and interview prep. Use when I ask about my applications, update a status or get an interview."
+name: newgrad-tracker
+description: "Track my new-grad job applications: the tracker spreadsheet, what I submitted to each, status updates and interview prep. Use when I ask about my applications, update a status or get an interview."
 ---
 
-# Internship tracker
+# New-grad job tracker
 
-Keep the user's internship applications current: what they applied to, where each stands, what they submitted, and interview prep. The `internship-application` skill creates the files.
+Keep the user's new-grad job applications current: what they applied to, where each stands, what they submitted, and interview prep. The `newgrad-application` skill creates the files.
 
 ## Files in the job-search folder
 

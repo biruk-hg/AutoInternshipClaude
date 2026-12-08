@@ -1,22 +1,28 @@
 #!/usr/bin/env python3
-"""Find internships from the SimplifyJobs, speedyapply and vanshb03 lists and queue them in jobs.txt.
+"""Find full-time new-grad jobs from the SimplifyJobs, speedyapply and vanshb03 lists and queue them in jobs.txt.
 
-Sources (updated daily): the data file behind https://github.com/SimplifyJobs/Summer2027-Internships, the U.S.
-internship tables of https://github.com/speedyapply/2027-SWE-College-Jobs and .../2027-AI-College-Jobs, and the data
-file behind https://github.com/vanshb03/Summer2027-Internships. A job on more than one list is taken from
-SimplifyJobs (it has the term, degree and sponsorship fields), then speedyapply. speedyapply has none of those: a
-title naming another term or a graduate degree is dropped, and sponsorship is left to fetch_posting.py --profile.
-vanshb03 has a season without a year and short links: see VANSH. A SimplifyJobs listing whose term is "N/A" is kept
-when another list confirms it or it's recent with a fitting title: see NA_DAYS.
+Sources (updated daily): the data file behind https://github.com/SimplifyJobs/New-Grad-Positions, the U.S. new-grad
+tables (NEW_GRAD_USA.md) of https://github.com/speedyapply/2027-SWE-College-Jobs and .../2027-AI-College-Jobs, and
+the data file behind https://github.com/vanshb03/New-Grad-2027. A job on more than one list is taken from
+SimplifyJobs (it has the degree and sponsorship fields), then speedyapply. speedyapply has none of those: a title
+naming a graduate degree is dropped, and sponsorship is left to fetch_posting.py --profile. vanshb03 has short
+links: see VANSH.
+
+Built for an international student who will need visa sponsorship (F-1 OPT now, H-1B later): when profile.json says
+needsSponsorship is "yes" (or it isn't set), listings marked "Does Not Offer Sponsorship" or "U.S. Citizenship is
+Required" are dropped. The lists rarely mark sponsorship (SimplifyJobs' new-grad list left 3,100 of 3,106 open
+listings "Other" on 2026-12-08), so fetch_posting.py --profile reads each posting and skips the ones that won't
+sponsor. --sponsors-only keeps only listings marked "Offers Sponsorship". Internships, co-ops and senior roles are
+dropped by title (not_new_grad()).
 
 Usage:
-  python find_internships.py --folder "JOB_SEARCH_FOLDER" [filters] [--append]
-  python find_internships.py --folder "JOB_SEARCH_FOLDER" --tidy
+  python find_jobs.py --folder "JOB_SEARCH_FOLDER" [filters] [--append]
+  python find_jobs.py --folder "JOB_SEARCH_FOLDER" --tidy
       Moves links in jobs.txt that are already in tracker.xlsx (same link, job ID, or company and role, or another
       requisition of a role applied to), listed twice, or (for a U.S. profile) outside the U.S. by their note's
       location, below "# done", then re-sorts the
       queue from the fame levels in the notes. Nothing is downloaded and nothing is deleted.
-  python find_internships.py --folder "JOB_SEARCH_FOLDER" --sort
+  python find_jobs.py --folder "JOB_SEARCH_FOLDER" --sort
       Sets every queued line's fame level ("| fame 1" to "| fame 4" in its note) and sorts the queue.
 
 Queue order (--append, --sort and --tidy all sort it): best-known companies first (fame 1: big tech, AI labs,
@@ -25,16 +31,14 @@ line per company per round, newest first, and a company only as high as the batc
 (tracker rows from today) leaves room for. Links added by hand without a note stay on top.
 
 Filters (all optional; without them, sensible defaults come from profile.json in the folder):
-  --term "Summer 2027"        internship term (default: profile's internship term, else Summer 2027)
   --category software|data|hardware|product|quant   (repeatable; default: all)
   --location CA --location Seattle --location Remote  (repeatable; state codes, cities, SF, NYC, Remote)
   --keyword data --keyword analyst                  (repeatable; any must appear in the title)
   --exclude-keyword phd --exclude-keyword senior    (repeatable)
   --degree "Bachelor's"       keep listings open to this degree level (default: from profile.json)
-  --needs-sponsorship         drop listings marked "Does Not Offer Sponsorship" or "U.S. Citizenship is Required".
-                              Default from profile.json: if the user needs sponsorship, citizenship-only listings are
-                              dropped; "Does Not Offer Sponsorship" listings are dropped only for seniors, since
-                              underclassmen apply for the experience.
+  --needs-sponsorship         drop listings marked "Does Not Offer Sponsorship" or "U.S. Citizenship is Required"
+                              (the default unless profile.json's needsSponsorship is "no")
+  --sponsors-only             keep only listings marked "Offers Sponsorship" (few are marked; most say nothing)
   --no-citizenship            drop "U.S. Citizenship is Required" listings
   --days 30                   only listings posted in the last N days
   --limit 25                  at most N results, newest first (default: every match)
@@ -60,25 +64,25 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-SOURCE = 'https://raw.githubusercontent.com/SimplifyJobs/Summer2027-Internships/dev/.github/scripts/listings.json'
-REPO = 'https://github.com/SimplifyJobs/Summer2027-Internships'
-# speedyapply's README is its U.S. internship list (INTERN_INTL.md holds the rest), in three tables: FAANG+, Quant
-# and Other. Each is software (SWE) or AI/ML (AI) only.
+SOURCE = 'https://raw.githubusercontent.com/SimplifyJobs/New-Grad-Positions/dev/.github/scripts/listings.json'
+REPO = 'https://github.com/SimplifyJobs/New-Grad-Positions'
+# speedyapply's NEW_GRAD_USA.md is its U.S. new-grad list (NEW_GRAD_INTL.md holds the rest), in three tables: FAANG+,
+# Quant and Other. Each is software (SWE) or AI/ML (AI) only.
 SPEEDY = [
     {'name': 'speedyapply SWE', 'repo': 'https://github.com/speedyapply/2027-SWE-College-Jobs', 'category': 'Software',
-     'url': 'https://raw.githubusercontent.com/speedyapply/2027-SWE-College-Jobs/main/README.md', 'cache': 'speedyapply-2027-swe.md'},
+     'url': 'https://raw.githubusercontent.com/speedyapply/2027-SWE-College-Jobs/main/NEW_GRAD_USA.md', 'cache': 'speedyapply-2027-swe-newgrad.md'},
     {'name': 'speedyapply AI', 'repo': 'https://github.com/speedyapply/2027-AI-College-Jobs', 'category': 'AI/ML/Data',
-     'url': 'https://raw.githubusercontent.com/speedyapply/2027-AI-College-Jobs/main/README.md', 'cache': 'speedyapply-2027-ai.md'},
+     'url': 'https://raw.githubusercontent.com/speedyapply/2027-AI-College-Jobs/main/NEW_GRAD_USA.md', 'cache': 'speedyapply-2027-ai-newgrad.md'},
 ]
-# vanshb03's list: SimplifyJobs' older format ("season" without a year, no category or degree fields), still holding
-# open entries posted as far back as 2015, so only ones posted since August of the year before count. Every url is a
+# vanshb03's list: SimplifyJobs' older format (no category or degree fields), still holding open entries posted as
+# far back as 2025, so only ones posted since August of the year before count. Every url is a
 # go.vansh.nyc short link whose real address only that service knows (its golinks.py): a job is looked up there only
 # when it passes every filter and no other list has it, in date order until the run's limit or VANSH_LOOKUPS, and the
 # answer is kept in the temp folder. On 2026-11-20 it had 2,504 open entries; after the user's filters about 640 weren't on the other
 # lists by title, and of 40 looked up, 24 were really new (the rest were there under another title).
-VANSH = {'name': 'vanshb03', 'repo': 'https://github.com/vanshb03/Summer2027-Internships', 'year': 2027,
-         'url': 'https://raw.githubusercontent.com/vanshb03/Summer2027-Internships/dev/.github/scripts/listings.json',
-         'cache': 'vanshb03-summer2027-listings.json', 'links': 'vanshb03-golinks.json'}
+VANSH = {'name': 'vanshb03', 'repo': 'https://github.com/vanshb03/New-Grad-2027', 'year': 2027,
+         'url': 'https://raw.githubusercontent.com/vanshb03/New-Grad-2027/dev/.github/scripts/listings.json',
+         'cache': 'vanshb03-newgrad2027-listings.json', 'links': 'vanshb03-golinks.json'}
 GO_LINK = re.compile(r'^https?://go\.vansh\.nyc/[0-9A-Za-z]{1,8}/?$')
 # A search queues every match unless the user names a number (the user, 2026-12-02: a new chat's "fetch new jobs"
 # should bring the queue up to date; 25 newest of ~1,100 matches left older postings out). Two costs stay capped:
@@ -90,13 +94,6 @@ VANSH_LOOKUPS = 100
 # cache and jobs.txt are written only at the end, so a killed run would save nothing.
 VANSH_SECONDS = 45
 SHOW = 15
-# SimplifyJobs leaves a listing's term "N/A" when it couldn't tell: 1,308 open on 2026-11-20, posted mostly in October
-# and November, and none of them on its own Summer 2027 page. One that speedyapply (2027 internships only) or
-# vanshb03 (for the user's season) also lists is taken; one no other list confirms only when it's under NA_DAYS old
-# and its title clearly fits the user's roleTypes (the user's call). Of 40 unconfirmed ones read that day, 1 said
-# Summer 2027, 5 were part-time or year-round during school, 9 didn't say, 23 needed the browser; older ones were
-# rarely confirmed (24% past 50 days, against 50-66% younger), so they're mostly off-season or stale.
-NA_DAYS = 50
 CATEGORIES = {
     'software': {'Software', 'Software Engineering'},
     'data': {'AI/ML/Data', 'Data Science, AI & Machine Learning'},
@@ -176,38 +173,52 @@ def other_term(title, url, term):
     return bool(named) and season not in named and not (season == 'fall' and 'autumn' in named)
 
 
-# Full-time jobs that reach the internship lists: "Engineer 1 New Grad - Software" (Shield AI), "Data Scientist New
-# Grad" (Micron), and "Returning New Grad Software Engineer I (For Current/Previous HNTB Interns ONLY)" (HNTB,
-# 2026-11-20). A title that also names an internship ("Aerospace Intern New Grad",
-# "Entry-Level / Intern") is kept; "interns" inside a "for current or previous interns only" clause doesn't count.
-NEW_GRAD = re.compile(r'\b(new[- ]?grad(uate)?s?|(recent|university|college) grad(uate)?s?|entry[- ]level)\b')
+# Jobs on the new-grad lists that aren't a full-time new-grad job: internships and co-ops ("Software Engineer Intern",
+# "Summer Analyst"), jobs only for the company's own past interns ("Returning New Grad Software Engineer I (For
+# Current/Previous HNTB Interns ONLY)"), part-time jobs, and senior roles ("Senior", "Staff", "Principal", "Manager",
+# "Engineer III"). A senior word beside a new-grad word ("Associate Product Manager", "New Grad: Engineering Lead
+# Track") is kept. "Level 3" stays: Google and Snap call their new-grad level L3.
+NEW_GRAD = re.compile(r'\b(new[- ]?grad(uate)?s?|(recent|university|college) grad(uate)?s?|entry[- ]level|early[- ]career|junior|'
+                      r'associate|graduate (program|scheme|rotation)|rotational|apprentice\w*)\b')
 PAST_INTERNS = re.compile(r'\b(returning|current|previous|former|past)\b[^()]{0,40}\binterns?\b[^()]{0,12}\bonly\b|\breturning interns?\b')
+INTERNSHIP = re.compile(r'\b(interns?|internships?|co-?ops?|summer (analyst|associate|program)|externs?|externships?|'
+                        r'part[- ]?time|seasonal|temporary)\b')
+# Senior whatever else the title says ("Senior Associate"), unless it plainly names new grads.
+SENIOR = re.compile(r'\b(senior|sr|staff|principal|distinguished|director|vice president|vp|head of|chief|fellow)\b'
+                    r'|\b(level|lvl|grade)\s*[4-9]\b|\b(mid|experienced)[- ]level\b')
+# Senior unless a new-grad word is there too ("Associate Product Manager", "Engineer III" isn't, "Lead Generation" isn't).
+SENIOR_SOFT = re.compile(r'\blead\b(?! gen)|\b(manager|architect|iii|iv)\b')
+NEW_GRAD_PLAIN = re.compile(r'\b(new[- ]?grad(uate)?s?|(recent|university|college) grad(uate)?s?|entry[- ]level|early[- ]career)\b')
 
 
-def not_internship(title, term):
-    """True for a title that isn't an internship the user can apply to: a new-grad job, or one only for the
-    company's own past interns. Only for a profile with an internship term, like other_term()."""
-    if not term:
-        return False
+def not_new_grad(title, term=None):
+    """True for a title that isn't a full-time new-grad job the user can apply to: an internship or co-op, a
+    part-time or temporary job, a senior role, or one only for the company's own past interns. `term` is unused
+    (kept so callers written for the internship version still work)."""
     t = str(title or '').lower()
-    if PAST_INTERNS.search(t):
+    if PAST_INTERNS.search(t) or INTERNSHIP.search(t):
         return True
-    return bool(NEW_GRAD.search(t)) and not re.search(r'\b(interns?|internships?|co-?ops?)\b', t)
+    if SENIOR.search(t):
+        return not NEW_GRAD_PLAIN.search(t)
+    return bool(SENIOR_SOFT.search(t)) and not NEW_GRAD.search(t)
 
 
 GRAD_TITLE = re.compile(r'\b(ph\.?\s?d|doctoral|doctorate|master\'?s|mba)\b')
 UNDERGRAD_TITLE = re.compile(r'\b(bachelor\w*|undergrad\w*|under-graduate\w*|bs|ba)\b')
-# "Graduate Intern", "Graduate Co-op", "Graduate Research Assistant", "Internship - Data Science - Graduate": roles for
-# graduate students (all 159 such titles on the four lists on 2026-11-21; a few more are full-time graduate jobs,
-# "Graduate Engineer", also not for an undergraduate). Not "new/recent/college graduate" (not_internship's), a
-# graduation year or date ("Grad Year: Spring 2028", "graduating 2027"), or "must graduate by ...".
+# "Graduate Intern", "Graduate Co-op", "Graduate Research Assistant", "Graduate Student Researcher": roles for
+# graduate students. On the new-grad lists "Graduate" alone means a recent graduate ("Software Engineering
+# Graduate", "Graduate Software Engineer", "Hardware Engineering Graduate - Robotics"), so only a graduate-student
+# word beside it counts. Not "new/recent/college graduate", a graduation year or date ("Grad Year: Spring 2028",
+# "graduating 2027"), or "must graduate by ...".
 NOT_GRAD_ROLE = re.compile(r'\b(new|recent|college|university)\s+graduates?\b|\bgraduate\s+(year|date|by|in|between|before|after|from)\b'
                            r'|\b(will|to|must|expected to)\s+graduate\b')
+GRAD_STUDENT = re.compile(r'\bgraduate\b[^,;()]{0,20}\b(interns?|internships?|co-?ops?|students?|research(ers?)?|assistants?|'
+                          r'fellows?|fellowships?|teaching)\b|\b(interns?|internships?|co-?ops?)\b[^,;()]{0,30}\bgraduate\b')
 
 
 def graduate_title(title):
     t = NOT_GRAD_ROLE.sub(' ', str(title or '').lower())
-    return bool(re.search(r'\bgraduate\b', t))
+    return bool(GRAD_STUDENT.search(t))
 
 
 def title_rules_out(title, degree):
@@ -872,8 +883,8 @@ def tidy(folder):
             moved.append((line.rstrip() + f' | skipped: not a {role_words(wanted)} role', note, 'not a wanted role'))
         elif len(parts) > 1 and other_term(parts[1], m.group(0), term):
             moved.append((line.rstrip() + ' | skipped: the title names another term', note, 'another term'))
-        elif len(parts) > 1 and not_internship(parts[1], term):
-            moved.append((line.rstrip() + ' | skipped: not an internship', note, 'not an internship'))
+        elif len(parts) > 1 and not_new_grad(parts[1], term):
+            moved.append((line.rstrip() + ' | skipped: not a new-grad role', note, 'not a new-grad role'))
         elif len(parts) > 1 and title_rules_out(parts[1], degree):
             moved.append((line.rstrip() + ' | skipped: graduate-only role', note, 'graduate-only role'))
         else:
@@ -897,7 +908,7 @@ def tidy(folder):
             'not_in_us': sum(1 for *_, why in moved if why == 'not in the U.S.'),
             'not_a_wanted_role': sum(1 for *_, why in moved if why == 'not a wanted role'),
             'another_term': sum(1 for *_, why in moved if why == 'another term'),
-            'not_an_internship': sum(1 for *_, why in moved if why == 'not an internship'),
+            'not_a_new_grad_role': sum(1 for *_, why in moved if why == 'not a new-grad role'),
             'graduate_only': sum(1 for *_, why in moved if why == 'graduate-only role'),
             'left_in_queue': sum(1 for l in keep if re.search(r'https?://', l)),
             'moved': shown + ([f'... {len(moved) - 10} more'] if len(moved) > 10 else [])}
@@ -908,7 +919,7 @@ def download(url, cache_name):
     cache = os.path.join(tempfile.gettempdir(), cache_name)
     if os.path.exists(cache) and (dt.datetime.now().timestamp() - os.path.getmtime(cache)) < 3 * 3600:
         return open(cache, 'rb').read()
-    req = urllib.request.Request(url, headers={'User-Agent': 'internship-application-skill'})
+    req = urllib.request.Request(url, headers={'User-Agent': 'newgrad-application-skill'})
     with urllib.request.urlopen(req, timeout=60) as r:
         data = r.read()
     open(cache, 'wb').write(data)  # temp folder only
@@ -920,7 +931,7 @@ def fetch():
     failed."""
     failed, simplify, speedy, vansh = [], [], [], []
     try:
-        simplify = json.loads(download(SOURCE, 'simplify-summer2027-listings.json'))
+        simplify = json.loads(download(SOURCE, 'simplify-newgrad-listings.json'))
     except Exception as e:
         failed.append({'source': REPO, 'error': str(e)})
     for src in SPEEDY:
@@ -954,8 +965,7 @@ def vansh_rows(data):
             continue
         strong, weak = role_kinds(x.get('title'))
         kind = next((k for k in KIND_CATEGORY if k in strong), None) or next((k for k in KIND_CATEGORY if k in weak), None)
-        rows.append(dict(x, terms=[f"{x['season']} {VANSH['year']}"] if x.get('season') else None,
-                         category=KIND_CATEGORY.get(kind), degrees=[], source=VANSH['name']))
+        rows.append(dict(x, terms=None, category=KIND_CATEGORY.get(kind), degrees=[], source=VANSH['name']))
     return rows
 
 
@@ -973,7 +983,7 @@ def go_target(url, links, stats):
         for _ in range(3):  # a link may point at another go link
             time.sleep(0.5)  # one service, so lookups go one at a time
             try:
-                opener.open(urllib.request.Request(at, headers={'User-Agent': 'internship-application-skill'}), timeout=10)
+                opener.open(urllib.request.Request(at, headers={'User-Agent': 'newgrad-application-skill'}), timeout=10)
                 break  # no redirect: not a link we can follow
             except urllib.error.HTTPError as e:
                 nxt = e.headers.get('Location') if 300 <= e.code < 400 else None
@@ -1037,6 +1047,7 @@ def main():
     ap.add_argument('--exclude-keyword', action='append', default=[])
     ap.add_argument('--degree')
     ap.add_argument('--needs-sponsorship', action='store_true', default=None)
+    ap.add_argument('--sponsors-only', action='store_true')
     ap.add_argument('--no-citizenship', action='store_true')
     ap.add_argument('--days', type=int)
     ap.add_argument('--limit', type=int)  # none: every match
@@ -1066,11 +1077,7 @@ def main():
     profile = load_profile(folder)
     defaults_used = {}
 
-    term = a.term
-    if not term:
-        m = re.search(r'(summer|fall|winter|spring)\s+(20\d{2})', str(profile.get('internshipTerm', '')), re.I)
-        term = f'{m.group(1).title()} {m.group(2)}' if m else 'Summer 2027'
-        defaults_used['term'] = term
+    term = a.term  # full-time jobs have no term; only --term (an internship season) filters by one
 
     degree = a.degree
     if not degree:
@@ -1078,15 +1085,15 @@ def main():
         degree = degree_level(edu.get('degree', ''))
         if degree:
             defaults_used['degree'] = degree
+    # Built for international students: needing sponsorship is assumed unless the profile says otherwise. A full-time
+    # job that won't sponsor ends when OPT does, so those listings go.
     forced = a.needs_sponsorship is True
-    needs_sponsorship = forced or profile.get('needsSponsorship') == 'yes'
-    below = below_senior(profile, term)
-    # Before senior year the user applies for experience, so no-sponsorship postings stay in.
-    drop_no_sponsor = needs_sponsorship and (forced or below is False)
+    needs_sponsorship = forced or a.sponsors_only or profile.get('needsSponsorship') != 'no'
+    drop_no_sponsor = needs_sponsorship
     drop_citizenship = needs_sponsorship or a.no_citizenship  # needing sponsorship means not a citizen
     if not forced and needs_sponsorship:
-        defaults_used['sponsorship'] = ('keeping postings that do not sponsor (below senior)' if not drop_no_sponsor
-                                        else 'dropping postings that do not sponsor (senior)')
+        defaults_used['sponsorship'] = ('dropping postings that do not sponsor' if profile.get('needsSponsorship') == 'yes'
+                                        else 'dropping postings that do not sponsor (needsSponsorship not set in profile.json)')
 
     cats = set()
     for c in a.category:
@@ -1132,25 +1139,6 @@ def main():
             vansh_count['on_other_lists'] += 1
         else:
             vansh_extra.append(x)
-    # SimplifyJobs' "N/A" terms (NA_DAYS): confirmed by another list, or recent with a title that clearly fits; not one
-    # vanshb03 lists for another season.
-    confirm = role_index([as_role(x) for x in speedy] + [as_role(x) for x in vansh if term in (x.get('terms') or [])])
-    elsewhen = role_index(as_role(x) for x in vansh if x.get('terms') and term not in x['terms'])
-    na = {'confirmed_by_another_list': 0, 'recent_and_fitting': 0, 'other_season_on_vanshb03': 0, 'left_out': 0}
-    recent = (dt.datetime.now() - dt.timedelta(days=NA_DAYS)).timestamp()
-    for x in simplify:
-        if x.get('terms') != ['N/A'] or not x.get('active') or not x.get('is_visible', True):
-            continue
-        if posting_keys(x.get('url'), x.get('company_name')) & seen_speedy or find_same_role(as_role(x), confirm):
-            x['terms'] = None  # the title decides, as for speedyapply's rows
-            na['confirmed_by_another_list'] += 1
-        elif find_same_role(as_role(x), elsewhen):
-            na['other_season_on_vanshb03'] += 1
-        elif (x.get('date_posted') or 0) >= recent and role_fits(x.get('title'), wanted) is True:
-            x['terms'] = None
-            na['recent_and_fitting'] += 1
-        else:
-            na['left_out'] += 1
 
     cutoff = (dt.datetime.now() - dt.timedelta(days=a.days)).timestamp() if a.days else None
     tracked = tracker_index(folder)  # after the downloads: it holds the tracker's lock until this process exits
@@ -1164,7 +1152,7 @@ def main():
     kw = [norm(k) for k in a.keyword]
     ex = [norm(k) for k in a.exclude_keyword]
 
-    skipped = {'linkedin_link': 0, 'closed': 0, 'term': 0, 'not_internship': 0, 'category': 0, 'role': 0, 'skip_list': 0, 'skip_site': 0, 'location': 0, 'outside_us': 0,
+    skipped = {'linkedin_link': 0, 'closed': 0, 'term': 0, 'not_new_grad': 0, 'category': 0, 'role': 0, 'skip_list': 0, 'skip_site': 0, 'location': 0, 'outside_us': 0,
                'keyword': 0, 'degree': 0, 'sponsorship': 0, 'too_old': 0, 'already_tracked': 0, 'already_in_jobs_txt': 0,
                'same_role_applied': 0, 'same_role_queued': 0}
     if wanted:
@@ -1180,10 +1168,10 @@ def main():
             skipped['linkedin_link'] += 1; continue
         if not x.get('active') or not x.get('is_visible', True):
             skipped['closed'] += 1; continue
-        if not (term in x['terms'] if x.get('terms') is not None else title_term_ok(x.get('title'), term)):
+        if term and not (term in x['terms'] if x.get('terms') else title_term_ok(x.get('title'), term)):
             skipped['term'] += 1; continue
-        if not_internship(x.get('title'), term):
-            skipped['not_internship'] += 1; continue
+        if not_new_grad(x.get('title'), term):
+            skipped['not_new_grad'] += 1; continue
         if cats and not ({x.get('category')} | ({'Quant'} if x.get('quant') else set())) & cats:
             skipped['category'] += 1; continue
         if role_fits(x.get('title'), wanted) is False:
@@ -1206,7 +1194,8 @@ def main():
             skipped['degree'] += 1; continue
         sp = x.get('sponsorship', '')
         if (drop_no_sponsor and sp == 'Does Not Offer Sponsorship') or \
-                (drop_citizenship and sp == 'U.S. Citizenship is Required'):
+                (drop_citizenship and sp == 'U.S. Citizenship is Required') or \
+                (a.sponsors_only and sp != 'Offers Sponsorship'):
             skipped['sponsorship'] += 1; continue
         if cutoff and (x.get('date_posted') or 0) < cutoff:
             skipped['too_old'] += 1; continue
@@ -1299,10 +1288,10 @@ def main():
 
     down = {f['source'] for f in failed}
     out({'ok': True, 'sources': [r for r in [REPO] + [s['repo'] for s in SPEEDY] + [VANSH['repo']] if r not in down], 'sources_failed': failed,
-         'speedyapply': counted, 'vanshb03': vansh_count, 'simplifyjobs_na_terms': na, 'term': term, 'filters': {
+         'speedyapply': counted, 'vanshb03': vansh_count, 'term': term, 'filters': {
         'categories': a.category, 'locations': a.location, 'keywords': a.keyword, 'exclude_keywords': a.exclude_keyword,
         'degree': degree, 'drop_no_sponsorship_postings': drop_no_sponsor,
-        'drop_citizenship_required': drop_citizenship, 'below_senior': below, 'days': a.days}, 'defaults_from_profile': defaults_used,
+        'drop_citizenship_required': drop_citizenship, 'sponsors_only': a.sponsors_only, 'days': a.days}, 'defaults_from_profile': defaults_used,
         'matches': total_matches, 'results': len(listings), 'shown': min(len(listings), SHOW), 'added_to_jobs_txt': added,
         **order, 'skipped': skipped, 'listings': listings[:SHOW]})
 

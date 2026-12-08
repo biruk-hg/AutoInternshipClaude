@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch internship postings from the application sites' public job data, without opening a browser.
+"""Fetch job postings from the application sites' public job data, without opening a browser.
 
 Usage:
   python fetch_posting.py URL [URL ...] --out-dir DIR [--tracker tracker.xlsx] [--profile profile.json]
@@ -24,13 +24,13 @@ early: Workable, Paylocity and SuccessFactors career sites (jobs.<company>.com/j
 that fails, is reported so that posting can be opened in the browser as before. LinkedIn is never read.
 
 --profile screens each posting against the user's status, degree and availability before anyone tailors for it:
-"skip" when it plainly rules the user out (excludes F-1 students or temporary visas, no CPT or OPT, permanent work
-authorization, citizenship, U.S. person status or a clearance the user can't have, a graduate-only role for an
-undergraduate, a set start date or work dates before availableFrom, in the text, a form question or as work
-months in the title, a posting the site says no longer exists), "check" for wording a person should judge (a
-minimum length longer than availableFrom to availableUntil, or work in the school year for a user free only in the
-summer, among them), else "ok", with the sentences behind it. Sponsorship alone never skips: below
-senior year it doesn't stop an application (SKILL.md step 2). --move-skips (with --jobs) moves skipped lines
+"skip" when it plainly rules the user out (won't sponsor a visa now or in the future for a user who needs
+sponsorship, excludes F-1 students or temporary visas, no OPT or STEM OPT, permanent work authorization,
+citizenship, U.S. person status or a clearance the user can't have, a graduate-only role for an undergraduate, an
+internship or senior role, a set start date before availableFrom, a posting the site says no longer exists),
+"check" for wording a person should judge (sponsorship hedged with "may" or "preferred", unrestricted work
+authorization, part-time work, among them), else "ok", with the sentences behind it. A full-time job that won't
+sponsor ends when the user's OPT does, so for a user who needs sponsorship it is a skip (SKILL.md step 2). --move-skips (with --jobs) moves skipped lines
 below "# done" with the reason, so no batch picks them again. Batch 2026-11-08 spent $2.41 of $17.76 on four
 tailoring agents for postings that were then skipped.
 
@@ -71,7 +71,7 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import find_internships as fi  # noqa: E402  (the queue search: one reading of roles, companies and places for both)
+import find_jobs as fi  # noqa: E402  (the queue search: one reading of roles, companies and places for both)
 
 
 class Failed(Exception):
@@ -898,8 +898,6 @@ VISA_BAR = [
     re.compile(r'\bnot (open|available)\b[^.]{0,40}\b(f-?1|j-?1|student visas?|international students?|visa holders?|(temporary|nonimmigrant|non-immigrant) visas?)\b'),
     re.compile(r'\b(not|cannot|unable to|won\'t|will not)\b[^.]{0,20}\b(hire|interview|employ|consider|accept)\b[^.]{0,80}\b(f-?1|j-?1|(temporary|nonimmigrant|non-immigrant) visas?)\b'),
 ]
-# "F-1 visa holders with OPT who will require H-1B status ... will not be considered" is about OPT, after graduation.
-OPT_HOLDERS = re.compile(r'\b(with|on|using)\s+(optional practical training|opt)\b')
 # "...without sponsorship for employment visa status (e.g., H1B, TN, CPT, OPT)" counts CPT as sponsorship it won't support.
 NO_SUPPORT = re.compile(r'\b(without|not require|no|not|unable to|cannot|won\'t|will not|does not)\b[^.]{0,80}\b(sponsor\w*|visa support|immigration support)\b')
 # "This includes, but is not limited to: F1-OPT, F1-CPT, H-1B" continues the sentence before it.
@@ -910,10 +908,11 @@ LABELLED = re.compile(r'^(work authori[sz]ation|citizenship|security clearance|c
 LICENSED = re.compile(r'\bor\b[^.]{0,60}\blicen[cs]e|\b(subject to|depend\w* on|contingent (on|upon)|obtain\w*|require\w*|need\w*) (an? )?(us )?(export|government)?\s*(control )?licen[cs]e')
 EXPORT_ACCESS = re.compile(r'\baccess\b[^.]{0,80}\bexport.?control|\bexport.?controlled\b[^.]{0,40}\baccess\b')
 # These two keep the case: "OPT" and "CPT" in capitals, so "opt in" doesn't count.
-# Only CPT counts: an intern works on CPT, and OPT (STEM OPT, Form I-983) comes after graduation, like sponsorship.
+# A new grad works on OPT (STEM OPT, Form I-983, after graduation), so a posting that won't take OPT rules them out.
+TRAINING_WORDS = r'(\b(STEM )?OPT\b|\bCPT\b|[Oo]ptional [Pp]ractical [Tt]raining|[Cc]urricular [Pp]ractical [Tt]raining|\bI-983\b)'
 NO_TRAINING = re.compile(r'\b([Nn]ot|[Uu]nable to|[Cc]annot|[Cc]an ?not|[Ww]on\'?t|[Ww]ill not|[Dd]oes not|[Dd]o not|[Dd]oesn\'?t|[Dd]on\'?t)\b[^.]{0,50}'
-                         r'\b(support|accept|sponsor|sign|consider|provide|offer|allow|execute)\w*\b[^.]{0,160}(\bCPT\b|[Cc]urricular [Pp]ractical [Tt]raining)')
-TRAINING_NO = re.compile(r'(\bCPT\b|[Cc]urricular [Pp]ractical [Tt]raining)[^.]{0,40}\b(not (be )?(accepted|supported|eligible|available|considered)|ineligible)\b')
+                         r'\b(support|accept|sponsor|sign|consider|provide|offer|allow|execute)\w*\b[^.]{0,160}' + TRAINING_WORDS)
+TRAINING_NO = re.compile(TRAINING_WORDS + r'[^.]{0,40}\b(not (be )?(accepted|supported|eligible|available|considered)|ineligible)\b')
 # "We don't sponsor, but OPT and CPT students are welcome" is the opposite.
 TRAINING_OK = re.compile(r'\b(welcome|encouraged|eligible to apply|can apply|may apply|are accepted|is accepted|we (do )?support|will consider|consider applicants)\b'
                          r'|\b(cpt|opt|f-?1)\b[^.]{0,40}\b(are|is) eligible\b')
@@ -937,7 +936,17 @@ UNRESTRICTED = re.compile(r'\b(unrestricted|without (any )?restrictions?)\b[^.]{
 # The posting naming the role as one of a kind the user doesn't want: "the Workplace AI Pre-Sales internship" (Trace3,
 # 2026-11-22), whose title ("Workplace AI Intern") reads as AI work. Only ever a check: main reads the posting.
 SELF_KIND = re.compile(r'\b(pre-?sales|sales|marketing|business development|account management|recruiting)\s+(internships?|interns?|role|position)\b')
-NO_SPONSOR = re.compile(r'\b(not|unable to|cannot|won\'?t|will not|does not|do not)\b[^.]{0,40}\bsponsor')
+NO_SPONSOR = re.compile(r'\b(not|unable to|cannot|can ?not|won\'?t|will not|does not|do not|doesn\'?t|don\'?t|no)\b[^.]{0,40}\bsponsor'
+                        r'|\bwithout (the need for |requiring |needing )?(current or future |now or future |any )?(visa |employer |employment |immigration |work )*sponsorship\b'
+                        r'|\bsponsor\w*[^.]{0,30}\b(is |are )?not (be )?(available|offered|provided|possible|supported)\b'
+                        # "Applicants who require sponsorship now or in the future are not eligible"
+                        r'|\b(require|need)\w*\b[^.]{0,60}\bsponsor\w*[^.]{0,80}\b(not eligible|ineligible|not be considered|cannot be considered|not able to be considered)\b'
+                        r'|\bmust not (now or in the future )?(require|need)\b[^.]{0,40}\bsponsor')
+# Sentences about sponsorship that turn no one away: "We sponsor visas", "Visa sponsorship is available", "does not
+# discriminate ... sponsorship", "Applicants who do not require sponsorship and those who do are both welcome".
+SPONSOR_OK = re.compile(r'\b(will|can|do|does|may|is|are) (provide|offer|consider|support)\w*\b[^.]{0,30}\bsponsor'
+                        r'|\bsponsorship (is |are )?(available|offered|provided|supported)\b|\b(and|or) those who do\b'
+                        r'|\bnot (a |an )?(barrier|bar)\b|\bopen to\b[^.]{0,40}\bsponsor')
 GRAD_ONLY = re.compile(r'\b(ph\.?\s?d|doctoral|doctorate|master[\'’]?s|mba|graduate (degree|program|student)s?)\b')
 UNDERGRAD = re.compile(r'\b(bachelor\w*|undergrad\w*|bs|ba|bsc|beng|bachelors|baccalaureate|freshm[ae]n|sophomores?|juniors?|seniors?)\b'
                        r'|\b(college|university)\b[^.]{0,20}\bor (an? )?(master|ph\.?d|graduate|doctoral)')
@@ -953,9 +962,9 @@ def undotted(s):
 def user_status(prof):
     """What the screen needs from profile.json: citizen (True/False/None), permanent resident, visa, degree, below senior."""
     sys.path.insert(0, HERE)
-    from find_internships import below_senior, degree_level, wanted_roles  # same readings as the queue search
-    # profile.json has no citizenship field of its own (autointernship/shared.js defaults()); a visa in workAuthDetails,
-    # or needing sponsorship, means not a citizen or permanent resident, as find_internships.py reads it too.
+    from find_jobs import below_senior, degree_level, wanted_roles  # same readings as the queue search
+    # profile.json has no citizenship field of its own (newgrad-extension/shared.js defaults()); a visa in workAuthDetails,
+    # or needing sponsorship, means not a citizen or permanent resident, as find_jobs.py reads it too.
     cz, auth = norm(prof.get('citizenship')), norm(prof.get('workAuthDetails'))
     visa = re.search(r'\b(f ?1|j ?1|h ?1 ?b|opt|cpt|tn|visa)\b', auth)
     if cz:
@@ -973,7 +982,7 @@ def user_status(prof):
     ends = dates_in(until, year)
     return {'citizen': citizen, 'permanent': bool(re.search(r'green card|permanent resident|\blpr\b', auth)),
             'visa': visa.group(0).upper().replace(' ', '-') if visa else '', 'degree': degree_level(degree),
-            'below_senior': below_senior(prof, term.group(0) if term else 'Summer 2027'), 'sponsor': prof.get('needsSponsorship') == 'yes',
+            'below_senior': below_senior(prof, term.group(0) if term else 'Summer 2027'), 'sponsor': prof.get('needsSponsorship') == 'yes' or (citizen is False and not prof.get('needsSponsorship')),
             # the earliest day the user can start: a month alone ("June 2027") means its first day
             'available_from': days[0][2] if days else None, 'available_text': avail, 'year': days[0][2].year if days else year,
             # the last day the user can work: a month alone ("August 2027") means its last day
@@ -1308,6 +1317,10 @@ def screen(p, st):
     summer = summer_only(st)
     if summer and (YEAR_ROUND.search(title) or PART_TIME.search(title)):  # "Intern - Year Round", "Part-Time Student"
         hits.append(('check', 'part-time or year-round', p['role']))
+    elif PART_TIME.search(title):  # a full-time search: "Part-Time Data Analyst"
+        hits.append(('skip', 'part-time', p['role']))
+    elif fi.not_new_grad(title):  # "Senior Software Engineer", "Software Engineer Intern"
+        hits.append(('skip', 'not a new-grad role', p['role']))
     # Whether the posting names the user's term anywhere; if not, a line about another term is about this one.
     several = bool(st.get('season')) and bool(re.search(rf"\b{st['season']}\b", f"{title} {p['description'] or ''}".lower()))
     # A start date set only in the form: "Can you commit to attending the full ... Program, starting on June 7, 2027
@@ -1367,21 +1380,26 @@ def screen(p, st):
             # give the dates ("Duration: May-August 2027").
             hits += start_dates(low, s, preferred, preferred)
             continue
-        cpt = re.search(r'\bCPT\b', cased) or 'curricular practical training' in low
+        # Where OPT, STEM OPT or CPT is named (-1 when it isn't); a new grad works on OPT.
+        named = re.search(r'\b(CPT|OPT|I-983)\b|[Cc]urricular [Pp]ractical [Tt]raining|[Oo]ptional [Pp]ractical [Tt]raining', cased)
+        cpt = named is not None
+        cpt_at = named.start() if named else -1
         support = NO_SUPPORT.search(low)
         follows = INCLUDES.search(low) and (cpt or VISA.search(low)) and NO_SPONSOR_BEFORE.search(last)
         training = (NO_TRAINING.search(cased) or TRAINING_NO.search(cased) or follows
-                    or (cpt and support and support.end() < (cased.find('CPT') if 'CPT' in cased else low.find('curricular'))))
-        visa_bar = any(r.search(low) for r in VISA_BAR) and not (OPT_HOLDERS.search(low) and not cpt)
+                    or (cpt and support and support.end() < cpt_at))
+        visa_bar = any(r.search(low) for r in VISA_BAR)
         perm = PERMANENT_AUTH.search(low)
         if on_visa and not maybe and (visa_bar or training) and not TRAINING_OK.search(low):
             # Unsure when the visa is only an example of needing sponsorship later ("requiring future sponsorship
             # (for example, following F-1 OPT/CPT)"), not a status turned away ("temporary visas such as F-1 ... are not eligible").
-            first_visa = min([m.start() for m in (VISA.search(low), TEMP_VISA.search(low), re.search(r'\bcpt\b', low)) if m] or [len(low)])
+            first_visa = min([m.start() for m in (VISA.search(low), TEMP_VISA.search(low), re.search(r'\b(cpt|opt)\b', low)) if m] or [len(low)])
             later = ((FUTURE_SPONSOR.search(low) and -1 < low.find('sponsor') < first_visa)
                      or re.search(r'\b(f-?1|j-?1)( \(student\))?( visas?)?( holders?)? who (will )?(require|need)\b[^.]{0,30}\bsponsor', low)  # "F-1 (student) visa holders who require employer sponsorship in the future"
                      or (follows and FUTURE_WORDS.search(low)))  # "This includes ... CPT ... but would need H-1B sponsorship within a few years"
-            hits.append(('check' if TRAINING_MAYBE.search(low) or later else 'skip', f"excludes {st['visa']} students", s))
+            # For a new grad who needs sponsorship, "requires sponsorship in the future" is them too: OPT ends.
+            unsure = TRAINING_MAYBE.search(low) or (later and not st['sponsor'])
+            hits.append(('check' if unsure else 'skip', f"excludes {st['visa']} students" if not later else "won't sponsor a visa in the future", s))
         elif (on_visa and perm and not NOT_REQUIRED.search(low) and not maybe
               and not re.search(r'sponsor\w*[^.]{0,60}$', low[:perm.start()])):  # "...sponsorship (... or permanent work authorization)"
             hits.append(('skip', 'needs permanent work authorization', s))
@@ -1412,8 +1430,9 @@ def screen(p, st):
         elif (undergrad and ENROLLED.search(low) and GRAD_ONLY.search(low) and not UNDERGRAD.search(low) and not maybe
               and not preferred and not may and not re.search(r'\balso\b', low) and (needed or 'currently' in low)):
             hits.append(('check', 'degree level', s))
-        elif st['below_senior'] is False and st['sponsor'] and NO_SPONSOR.search(low):
-            hits.append(('check', 'sponsorship', s))
+        elif st['sponsor'] and NO_SPONSOR.search(low) and not SPONSOR_OK.search(low):
+            # A full-time job that won't sponsor ends with OPT: a skip, unless the sentence hedges.
+            hits.append(('check' if maybe or may else 'skip', "doesn't sponsor visas", s))
         hits += start_dates(low, s, preferred, False)  # the Preferred check below demotes it
         kind = SELF_KIND.search(low)
         if kind and st.get('wanted') and fi.role_fits(kind.group(0), st['wanted']) is False:
@@ -1421,8 +1440,8 @@ def screen(p, st):
         length = too_long(low, st)
         if length:
             hits.append(('check', f"lasts {length}, longer than {st['available_text']} to {st['available_until_text']}", s))
-        if summer and part_time(low):
-            hits.append(('check', 'part-time or year-round', s))
+        if part_time(low):
+            hits.append(('check', 'part-time or year-round' if summer else 'part-time', s))
         # Under a "Preferred" heading only a degree line is plainly a preference; an export-control or citizenship
         # paragraph at the end of a posting often has no heading of its own, so it becomes a check, not a skip.
         if preferred and len(hits) > before and hits[-1][0] == 'skip':
@@ -1616,8 +1635,8 @@ def link_screen(url, st, term, title=''):
         return 'skip', f'the link names another term: {said}'
     if st['degree'] in ("Bachelor's", "Associate's") and fi.title_rules_out(low, st['degree']):
         return 'skip', f'graduate-only role: {said}'
-    if fi.not_internship(low, term):
-        return 'skip', f'not an internship: {said}'
+    if fi.not_new_grad(low, term):
+        return 'skip', f'not a new-grad role: {said}'
     if title_early(words, st) == 'skip':
         return 'skip', f"starts before {st['available_text']}: {said}"
     if summer_only(st) and (YEAR_ROUND.search(low) or PART_TIME.search(low)):
@@ -1906,8 +1925,8 @@ def pick_batch(a, status, rows, tracker_note):
         if title and fi.other_term(title, url, term):
             moved[i] = 'the title names another term'
             continue
-        if title and fi.not_internship(title, term):
-            moved[i] = 'not an internship'
+        if title and fi.not_new_grad(title, term):
+            moved[i] = 'not a new-grad role'
             continue
         if title and title_early(title, status) == 'skip':
             moved[i] = f"starts before {status['available_text']}"
@@ -1970,8 +1989,8 @@ def pick_batch(a, status, rows, tracker_note):
             if fi.other_term(p['role'], url, term):
                 moved[i] = 'the title names another term'
                 continue
-            if fi.not_internship(p['role'], term):
-                moved[i] = 'not an internship'
+            if fi.not_new_grad(p['role'], term):
+                moved[i] = 'not a new-grad role'
                 continue
             if fi.skip_listed(p['company'], skips):
                 passed['on your skip list'] = passed.get('on your skip list', 0) + 1

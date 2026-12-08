@@ -15,7 +15,7 @@ Templates define their own commands in the preamble (before `\begin{document}`),
 - Change only the text inside the template commands' arguments and plain body text.
 - Reorder by moving whole items (one `\resumeItem{...}` line, or a heading with its item list). Trim by deleting whole items. Keep every `{` matched with its `}`.
 - Keep the master's conventions: date style (`Jan 2026 -- Present`), separators (`$|$`), capitalization, bold and italics.
-- Lines starting with `%` are comments. You may uncomment an old bullet if it fits this internship better.
+- Lines starting with `%` are comments. You may uncomment an old bullet if it fits this job better.
 
 ## Escape special characters in anything you write
 

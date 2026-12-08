@@ -188,7 +188,7 @@ function flash(btn, text) {
   setTimeout(() => { btn.textContent = original; }, 1600);
 }
 
-// Named profile.json because that's the file the internship-application skill reads from the job-search folder.
+// Named profile.json because that's the file the newgrad-application skill reads from the job-search folder.
 $('#exportJson').addEventListener('click', (e) => {
   const blob = new Blob([JSON.stringify(profile, null, 2)], { type: 'application/json' });
   AutoInternship.download('profile.json', blob);

@@ -1,6 +1,6 @@
-# Tailoring a student resume to an internship
+# Tailoring a new-grad resume to a full-time role
 
-Make one page that shows, to a recruiter skimming and to an applicant tracking system (ATS) searching keywords, that the student has worked with what the internship needs. Choose, order and rewrite; never add facts. Every line must be something the student can discuss in an interview.
+Make one page that shows, to a recruiter skimming and to an applicant tracking system (ATS) searching keywords, that the new grad has worked with what the role needs. Choose, order and rewrite; never add facts. Every line must be something the student can discuss in an interview.
 
 Work only from the master resume: never open resumes, resume-src, cover letters or changes.md in other job folders.
 

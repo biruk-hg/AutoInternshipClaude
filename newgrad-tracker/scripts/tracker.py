@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Keep the internship tracker spreadsheet (tracker.xlsx) in the job-search folder.
+"""Keep the job tracker spreadsheet (tracker.xlsx) in the job-search folder.
 
 Usage:
   python tracker.py add     FILE --set company=Acme --set role="Data Intern" [--set key=value ...]
@@ -202,7 +202,7 @@ def lock_tracker(path):
     """
     global _lock_fd
     key = hashlib.sha1(os.path.normcase(os.path.realpath(path)).encode('utf-8')).hexdigest()[:16]
-    lock_path = os.path.join(tempfile.gettempdir(), f'internship-tracker-{key}.lock')
+    lock_path = os.path.join(tempfile.gettempdir(), f'newgrad-tracker-{key}.lock')
     fd = os.open(lock_path, os.O_RDWR | os.O_CREAT, 0o666)
     deadline = time.monotonic() + LOCK_WAIT
     while True:

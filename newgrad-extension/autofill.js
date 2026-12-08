@@ -98,15 +98,15 @@
   // Greenhouse's education section, the only place its date boxes are a school's dates (see the rules).
   const EDU_SECTION = '[class*="education"]';
 
-  // Two sponsorship answers, because many students need none for the internship itself (on CPT, for
-  // example) but will need it for a full-time job later:
-  //   a question that includes the future ("now or in the future")  → needsSponsorship
-  //   a question only about this internship or role, or "now"       → needsSponsorshipForInternship
-  //   a question that could mean either                             → only when the two answers agree
+  // Two sponsorship answers, because a new grad on F-1 OPT (or a student on CPT) needs none to start but will
+  // need it (an H-1B) to stay in a full-time job:
+  //   a question that includes the future ("now or in the future"), or about the role or job as a whole,
+  //   or plain "Will you require sponsorship?"                       → needsSponsorship
+  //   a question only about starting, "now", or an internship        → needsSponsorshipForInternship
   // Anything else is left for you. A wrong answer here can get an offer withdrawn, so when unsure, leave it.
-  const SPONSOR_LATER = /\bfuture\b|\bnow or later\b|\bat any (point|time)\b|\bever\b|\bupon graduation\b|\bafter (you )?graduat\w*|\bfull[- ]time\b|\bh-?1-?b\b/;
-  const SPONSOR_THIS_ROLE = /\b(this|the) (internship|co-?op|role|position|job|opportunity)\b|\bduring (the|this|your) internship\b/;
-  // "Do you require visa sponsorship now?" without the future is about the internship too.
+  const SPONSOR_LATER = /\bfuture\b|\bnow or later\b|\bat any (point|time)\b|\bever\b|\bupon graduation\b|\bafter (you )?graduat\w*|\bfull[- ]time\b|\bh-?1-?b\b|\b(this|the) (role|position|job|opportunity)\b/;
+  const SPONSOR_THIS_ROLE = /\b(this|the) (internship|co-?op)\b|\bduring (the|this|your) internship\b|\b(to|in order to) (start|begin|commence)\b|\bat (the )?(time of hire|start)\b/;
+  // "Do you require visa sponsorship now?" without the future is about starting.
   const SPONSOR_NOW = /\bnow\b/;
   // Examples in parentheses aren't the question. DoorDash asks "Will you now require immigration sponsorship
   // ... (e.g., H-1B, E-3, TN, O-1, STEM OPT, or any immigration work authorization ...)" and, separately,
@@ -121,8 +121,9 @@
     const now = yn(p.needsSponsorshipForInternship);
     if (SPONSOR_LATER.test(label)) return later;
     if (now && (now === later || SPONSOR_THIS_ROLE.test(label) || SPONSOR_NOW.test(label))) return now;
-    // Never needing sponsorship covers this role too.
-    return later === 'no' && now !== 'yes' ? 'no' : null;
+    if (SPONSOR_THIS_ROLE.test(label) || SPONSOR_NOW.test(label)) return null;
+    // A plain question on a full-time application is about the whole job: the now-or-later answer.
+    return later;
   }
   // Some forms ask it the other way round: "Are you authorized to work in the US and will not require
   // sponsorship now or in the future?", "Can you work here without sponsorship?". Yes there means no
@@ -614,7 +615,7 @@
     return best;
   }
 
-  // A sponsorship question about this internship only takes the internship answer even when a saved answer also
+  // A sponsorship question only about starting (or about an internship) takes that answer even when a saved answer also
   // matches: Cyvl's "Would you need Cyvl to sponsor a visa for this internship?" got Yes from a saved answer to a
   // general sponsorship question, against the profile's No for the internship. The user chose the profile field.
   function internshipSponsorQuestion(p, label) {

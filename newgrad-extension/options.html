@@ -17,7 +17,7 @@
       <a href="#you">You</a>
       <a href="#links">Links</a>
       <a href="#education">Education</a>
-      <a href="#student">Student and internship</a>
+      <a href="#student">Graduation and visa</a>
       <a href="#work">Experience</a>
       <a href="#projects">Projects</a>
       <a href="#resume">Resume and skills</a>
@@ -33,7 +33,7 @@
       <div class="intro">
         <h1>Your application profile</h1>
         <p>Fill this in once. AutoInternship uses it to fill job applications, and Claude reads the same answers from your backup (profile.json). Nothing leaves this browser unless you download the backup.</p>
-        <p>Want Claude to do everything? The free internship-application skill finds internships, tailors your resume to each one and fills the forms, using this profile. It needs a paid Claude plan. <a class="out-link" href="https://github.com/pqthangv/AutoInternshipClaude" target="_blank" rel="noopener">Get it on GitHub ↗</a></p>
+        <p>Want Claude to do everything? The free newgrad-application skill finds internships, tailors your resume to each one and fills the forms, using this profile. It needs a paid Claude plan. <a class="out-link" href="https://github.com/pqthangv/AutoInternshipClaude" target="_blank" rel="noopener">Get it on GitHub ↗</a></p>
       </div>
 
       <section id="you">
@@ -75,22 +75,18 @@
       </section>
 
       <section id="student">
-        <h2>Student and internship</h2>
-        <p class="lede">The questions internship applications ask that regular job applications don’t. Your school, major and GPA come from your first entry under Education.</p>
+        <h2>Graduation and visa</h2>
+        <p class="lede">The questions new-grad applications ask about your degree, start date and visa. Your school, major and GPA come from your first entry under Education.</p>
         <div class="grid">
-          <label class="field"><span>Expected graduation</span><input data-key="expectedGraduation" placeholder="May 2028"></label>
-          <label class="field"><span>Class standing</span><input data-key="classStanding" list="standingList" placeholder="Sophomore"></label>
+          <label class="field"><span>Expected graduation</span><input data-key="expectedGraduation" placeholder="May 2027"></label>
+          <label class="field"><span>Class standing</span><input data-key="classStanding" list="standingList" placeholder="Senior"></label>
           <label class="field"><span>Currently enrolled in a degree program</span>
             <select data-key="enrolled"><option value="">Not set</option><option value="yes">Yes</option><option value="no">No</option></select></label>
-          <label class="field"><span>Returning to school after the internship</span>
+          <label class="field"><span>Returning to school after this job</span>
             <select data-key="returningToSchool"><option value="">Not set</option><option value="yes">Yes</option><option value="no">No</option></select></label>
-          <label class="field"><span>Internship term</span><input data-key="internshipTerm" placeholder="Summer 2027"></label>
-          <div class="pair">
-            <label class="field"><span>Available from</span><input data-key="availableFrom" placeholder="June 1, 2027"></label>
-            <label class="field"><span>Available until</span><input data-key="availableUntil" placeholder="August 20, 2027"></label>
-          </div>
+          <label class="field"><span>Earliest full-time start date</span><input data-key="availableFrom" placeholder="June 1, 2027"></label>
           <label class="field wide"><span>Relevant coursework</span><textarea data-key="relevantCoursework" rows="2" placeholder="Data Structures, Algorithms, Databases, Probability and Statistics"></textarea></label>
-          <label class="field wide"><span>Work authorization details</span><input data-key="workAuthDetails" placeholder="Optional, for example: F-1 student, eligible for CPT"></label>
+          <label class="field wide"><span>Work authorization details</span><input data-key="workAuthDetails" placeholder="For example: F-1 student, eligible for STEM OPT"></label>
         </div>
         <p class="lede" style="margin-top:12px">Claude uses work authorization details only for written answers. Yes-or-no questions use your answers under Eligibility and preferences.</p>
         <datalist id="standingList"><option value="Freshman"><option value="Sophomore"><option value="Junior"><option value="Senior"><option value="Graduate student"></datalist>
@@ -106,7 +102,7 @@
 
       <section id="projects">
         <h2>Projects</h2>
-        <p class="lede">Class, personal, research and hackathon projects. For internships these often matter as much as jobs. For group projects, describe your own part.</p>
+        <p class="lede">Class, personal, research and hackathon projects. For new grads these often matter as much as jobs. For group projects, describe your own part.</p>
         <p class="list-empty" data-empty="projects">No projects yet.</p>
         <div data-list="projects"></div>
         <button type="button" class="btn" data-add="projects">Add project</button>
@@ -133,14 +129,14 @@
 
       <section id="eligibility">
         <h2>Eligibility and preferences</h2>
-        <p class="lede">Used for yes-or-no questions. If a question names a different country than yours, AutoInternship leaves it for you. Sponsorship questions about now or the future use the first sponsorship answer, and questions only about the internship use the second. A question that could mean either is filled only when both answers are the same.</p>
+        <p class="lede">Used for yes-or-no questions. If a question names a different country than yours, AutoInternship leaves it for you. Sponsorship questions about now or the future use the first sponsorship answer, and questions only about starting the job use the second (No if you’ll start on OPT). A question that could mean either is filled only when both answers are the same.</p>
         <div class="grid">
           <label class="field"><span>Legally authorized to work</span>
             <select data-key="workAuthorized"><option value="">Not set</option><option value="yes">Yes</option><option value="no">No</option></select></label>
           <label class="field"><span>In which country</span><input data-key="authCountry" placeholder="United States"></label>
           <label class="field"><span>Need visa sponsorship, now or later</span>
             <select data-key="needsSponsorship"><option value="">Not set</option><option value="yes">Yes</option><option value="no">No</option></select></label>
-          <label class="field"><span>Need sponsorship for the internship itself</span>
+          <label class="field"><span>Need sponsorship to start the job (No on OPT)</span>
             <select data-key="needsSponsorshipForInternship"><option value="">Not set</option><option value="yes">Yes</option><option value="no">No</option></select></label>
           <label class="field"><span>Current or former government employee or official</span>
             <select data-key="governmentEmployee"><option value="">Not set</option><option value="yes">Yes</option><option value="no">No</option></select></label>
@@ -181,7 +177,7 @@
 
       <section id="claude-rules">
         <h2>Instructions for Claude</h2>
-        <p class="lede">The internship-application skill reads these from your backup (profile.json) when it picks jobs and writes answers for you.</p>
+        <p class="lede">The newgrad-application skill reads these from your backup (profile.json) when it picks jobs and writes answers for you.</p>
         <div class="grid">
           <label class="field wide"><span>How you write</span><textarea data-key="writingStyle" rows="3" placeholder="Plain and direct. Short sentences. No buzzwords. Mention specific results with numbers."></textarea></label>
           <label class="field wide"><span>Extra rules, one per line</span><textarea data-key="extraRules" rows="3" placeholder="Never say I’m open to relocation for roles outside California."></textarea></label>
@@ -202,7 +198,7 @@
 
       <section id="backup">
         <h2>Backup</h2>
-        <p class="lede">The backup downloads as profile.json, the file the internship-application skill reads. Move it into your job-search folder (if your browser named it “profile (1).json”, rename it). Your resume file isn’t included.</p>
+        <p class="lede">The backup downloads as profile.json, the file the newgrad-application skill reads. Move it into your job-search folder (if your browser named it “profile (1).json”, rename it). Your resume file isn’t included.</p>
         <div class="action">
           <button type="button" class="btn" id="exportJson">Download backup</button>
           <p>Saves everything on this page.</p>

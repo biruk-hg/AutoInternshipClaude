@@ -161,7 +161,8 @@ def company_named(company, text):
 def role_words(role):
     """The words that make a title this role's: no seasons, years or "intern"."""
     role = re.sub(r'\([^)]*\)|\[[^\]]*\]', ' ', role)
-    stop = {'intern', 'interns', 'internship', 'summer', 'fall', 'spring', 'winter', 'the', 'and', 'for', 'of', 'with',
+    stop = {'intern', 'interns', 'internship', 'summer', 'fall', 'spring', 'winter', 'new', 'grad', 'graduate',
+            'entry', 'level', 'early', 'career', 'the', 'and', 'for', 'of', 'with',
             'program', 'student', 'co', 'op', 'coop', 'undergraduate', 'graduate', 'campus', 'early', 'career'}
     return [w for w in flat(role).split() if len(w) > 2 and w not in stop and not w.isdigit()]
 

@@ -34,7 +34,7 @@ Company research brings new names and numbers; that's expected. Check every flag
 **Interview:** <date, time and time zone>, <format>, with <whom>, <round>
 
 ## The role in brief
-3 to 5 bullets: what the team does, what the intern will work on, the posting's main requirements.
+3 to 5 bullets: what the team does, what the new hire will work on, the posting's main requirements.
 
 ## The company in brief
 2 to 4 bullets, with links for anything from the web.
@@ -45,10 +45,10 @@ Company research brings new names and numbers; that's expected. Check every flag
 - Cover letter: <its main points, or "none">.
 
 ## Your 30-second introduction
-A short paragraph in the user's voice: year and school, major, one or two relevant experiences or projects, and why this internship. Facts only.
+A short paragraph in the user's voice: year and school, major, one or two relevant experiences or projects, and why this role. Facts only.
 
 ## Your stories
-4 to 6 stories, each for a question theme the posting or the round suggests. Common internship themes: a project you're proud of, working on a team or with a disagreement, a challenge or mistake, learning something quickly, why this company.
+4 to 6 stories, each for a question theme the posting or the round suggests. Common new-grad themes: a project you're proud of, working on a team or with a disagreement, a challenge or mistake, learning something quickly, why this company.
 
 ### <Theme>: <the real project, job or activity it uses>
 - **Situation and task:** ...
@@ -66,7 +66,7 @@ From the posting's requirements and the tools on the resume sent, list concrete 
 For each gap in changes.md that the interviewer might raise: a truthful answer that names the closest real experience and shows willingness to learn. Never claim the missing skill.
 
 ## Questions to ask them
-4 to 6 questions specific to this team and role (what an intern's first project usually is, how success is measured, how the team works), not ones the posting already answers.
+4 to 6 questions specific to this team and role (what a new grad's first project usually is, how success is measured, how the team works), not ones the posting already answers.
 
 ## Before and after
 - Check the time zone, the link or address, and have the resume sent open.
